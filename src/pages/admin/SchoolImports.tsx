@@ -56,7 +56,7 @@ function show(v: unknown): string {
   return String(v ?? '');
 }
 const status = (r: Row) =>
-  r.publishedAt ? 'Publiée' : r.confidence === 'faible' ? 'Confiance faible · bloquée' : 'Brouillon';
+  (r.publishedAt ? 'Publiée' : 'Brouillon') + (r.confidence === 'faible' ? ' · confiance faible' : '');
 
 export default function SchoolImports() {
   const { importSlug } = useParams();
@@ -140,7 +140,10 @@ function ImportDetail({ slug }: { slug: string }) {
     wait(true);
     fail('');
     try {
-      await api.post('/admin/directory/imports/' + slug + '/publish', { confirmed: true });
+      await api.post('/admin/directory/imports/' + slug + '/publish', {
+        confirmed: true,
+        ...(weak ? { acceptLowConfidence: true } : {}),
+      });
       await load();
     } catch {
       fail('Publication impossible. Recharge la page pour vérifier le statut.');
@@ -223,12 +226,13 @@ function ImportDetail({ slug }: { slug: string }) {
               ))}
             </div>
           )}
+          {weak && (
+            <p className="bg-amber-50 p-3 rounded-xl text-amber-950">
+              Confiance faible : vérifie ces informations sur le site de l’école.
+            </p>
+          )}
           {row.publishedAt ? (
             <p className="font-bold text-emerald-800">Publiée le {row.publishedAt}</p>
-          ) : weak ? (
-            <p className="bg-amber-50 p-3 rounded-xl text-amber-950">
-              Confiance faible : cette fiche ne peut pas être publiée.
-            </p>
           ) : (
             <form
               onSubmit={(e) => {

@@ -4,9 +4,8 @@ const confidence = "JSON_UNQUOTE(JSON_EXTRACT(i.payload,'$.quality.confidence'))
 const publicQuery =
   "SELECT s.slug,r.patch,DATE_FORMAT(r.verified_at,'%Y-%m-%d') verifiedAt,i.additions FROM directory_schools s" +
   ' LEFT JOIN directory_reviews r ON r.slug=s.slug AND r.verified_at IS NOT NULL' +
-  ' LEFT JOIN directory_imports i ON i.slug=s.slug AND i.published_at IS NOT NULL AND ' +
-  confidence +
-  "<>'faible' WHERE r.slug IS NOT NULL OR i.slug IS NOT NULL ORDER BY s.title";
+  ' LEFT JOIN directory_imports i ON i.slug=s.slug AND i.published_at IS NOT NULL' +
+  ' WHERE r.slug IS NOT NULL OR i.slug IS NOT NULL ORDER BY s.title';
 module.exports = function directory(app, requireAdmin) {
   const handler = (fn) => async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -83,10 +82,10 @@ module.exports = function directory(app, requireAdmin) {
     handler(async (req, res) => {
       if (req.body?.confirmed !== true) return res.sendStatus(400);
       const [result] = await db.execute(
-        'UPDATE directory_imports i SET i.published_at=UTC_TIMESTAMP(),i.published_by=? WHERE i.slug=? AND i.published_at IS NULL AND ' +
+        'UPDATE directory_imports i SET i.published_at=UTC_TIMESTAMP(),i.published_by=? WHERE i.slug=? AND i.published_at IS NULL AND (?=1 OR ' +
           confidence +
-          "<>'faible'",
-        [req.user.id, req.params.slug],
+          "<>'faible')",
+        [req.user.id, req.params.slug, req.body.acceptLowConfidence === true ? 1 : 0],
       );
       if (result.affectedRows !== 1) return res.sendStatus(409);
       res.json({ published: true });
