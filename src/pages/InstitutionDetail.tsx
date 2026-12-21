@@ -17,7 +17,7 @@ export function InstitutionDetail() {
   const s = campus ? buildInstitution(parent.id, campus.name, campus.acronym, [campus], false) : parent;
   return <Detail items={items} key={s.slug} s={s} parent={parent} />;
 }
-function Reminder({ s }: { s: Institution }) {
+function Reminder({ s, year }: { s: Institution; year?: number }) {
   const { l, name } = useCopy();
   const [phone, set] = useState('');
   return (
@@ -35,7 +35,7 @@ function Reminder({ s }: { s: Institution }) {
     >
       <h2>
         {s.admissionMode === 'concours'
-          ? l('Ne rate pas le concours', 'لا تفوّت المباراة')
+          ? l('Ne rate pas le concours', 'لا تفوّت المباراة') + (year ? ' ' + year : '')
           : l('Ouverture des inscriptions', 'فتح التسجيل')}
       </h2>
       <p>
@@ -86,9 +86,10 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
     onScroll();
     window.addEventListener('scroll', onScroll);
     return () => window.removeEventListener('scroll', onScroll);
-  }, [s.slug]);
+  }, [s.slug, s.verifiedAt]);
   const back = location.state?.from;
-  const title = name(s),
+  const architecture = parent.slug === 'ena' && !!s.verifiedAt;
+  const title = architecture && s.isNetwork && !rtl ? 'École Nationale d’Architecture' : name(s),
     type = l(types[s.type]);
   const money = fees(s) + (s.feesMin != null && !s.isFree ? ' ' + unit : '');
   const join = rtl ? '، ' : ', ';
@@ -117,6 +118,27 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
   function add(id: string, label: string, heading: string, body: ReactNode) {
     sections.push({ id, label, heading, body });
   }
+  const labels: Record<string, string> = {
+    bacs: l('Bacs acceptés', 'البكالوريا المقبولة'),
+    campus: cutoffs.length ? l('Seuils et campus', 'العتبات والفروع') : l('Campus'),
+    fees: money ? l('Frais et bourses', 'الرسوم والمنح') : l('Bourses', 'المنح'),
+  };
+  const bacName = (v: Bac) =>
+    rtl
+      ? l(v)
+      : ((
+          {
+            'SM A': 'Sciences Math A',
+            'SM B': 'Sciences Math B',
+            PC: 'Physique-Chimie',
+            Éco: 'Sciences Éco',
+          } as Record<string, string>
+        )[v] ?? v);
+  const phases = [
+    l('Préinscription en ligne', 'التسجيل القبلي'),
+    l('Présélection', 'الانتقاء الأولي'),
+    l('Concours', 'المباراة'),
+  ];
   if (a || admission(s))
     add(
       'admission',
@@ -149,7 +171,12 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
         {a?.steps?.length ? (
           <ol className="steps">
             {a.steps.map((v, j) => (
-              <li key={j}>{v[lang]}</li>
+              <li key={j}>
+                <strong>
+                  {j === 0 ? phases[0] : j === a.steps!.length - 1 && contest ? phases[2] : phases[1]}
+                </strong>
+                <p>{v[lang]}</p>
+              </li>
             ))}
           </ol>
         ) : null}
@@ -164,7 +191,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
         <div className="chips">
           {BACS.map((v) => (
             <button aria-pressed={bac === v} key={v} onClick={() => choose(v)}>
-              {l(v)}
+              {bacName(v)}
             </button>
           ))}
         </div>
@@ -173,7 +200,19 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
             ? l('Profils indiqués · ', 'الشعب المذكورة · ') + groups.map((v) => l(v)).join(join)
             : s.acceptedBacs
               ? groups.includes(bac)
-                ? l('Oui, ce bac permet de candidater.', 'نعم، يمكنك الترشح بهذه البكالوريا.')
+                ? bac === 'Bac professionnel'
+                  ? l(
+                      'Seules certaines spécialités professionnelles sont admises. Vérifie ta spécialité dans l’avis du concours.',
+                      'تُقبل بعض التخصصات المهنية فقط. راجع تخصصك في إعلان المباراة.',
+                    )
+                  : l(
+                      'Oui, le bac ' +
+                        bacName(bac) +
+                        (a?.year
+                          ? ' permettait de candidater en ' + a.year + '.'
+                          : ' figure parmi les séries acceptées.'),
+                      'نعم، شعبة ' + bacName(bac) + ' مقبولة' + (a?.year ? ' في سنة ' + a.year : '') + '.',
+                    )
                 : l('Non, ce bac ne figure pas parmi les séries acceptées.', 'لا، هذه الشعبة غير مقبولة.')
               : groups.includes(bac)
                 ? l(
@@ -202,10 +241,10 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
             {!!cutoffs.length && (
               <>
                 <th>{l('Seuil', 'العتبة')}</th>
-                <th>{l('Nature', 'النوع')}</th>
+                <th>{l('Source', 'المصدر')}</th>
               </>
             )}
-            <th>{l('Carte', 'الخريطة')}</th>
+            <th>{l('Campus', 'الفرع')}</th>
           </tr>
         </thead>
         <tbody>
@@ -219,18 +258,29 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
                     <td>
                       {rows.map((t) => (
                         <div key={t.year}>
-                          {t.score}/20 ({t.year})
+                          {t.score.toLocaleString(rtl ? 'ar-MA' : 'fr-FR', { minimumFractionDigits: 2 })} / 20
                         </div>
                       ))}
                     </td>
                     <td>
                       {rows.map((t) => (
                         <div key={t.year}>
-                          {t.status === 'preselection'
-                            ? l('Présélection', 'انتقاء أولي')
-                            : t.status === 'officiel'
-                              ? l('Officiel', 'رسمي')
-                              : l('Estimation', 'تقدير')}
+                          {t.status === 'preselection' ? (
+                            <a
+                              href={
+                                s.sources.find(
+                                  (x) =>
+                                    x.label.includes(String(t.year)) && /Seuil|Présélection/.test(x.label),
+                                )?.url
+                              }
+                            >
+                              {architecture ? '9rayti' : 'Le Matin'} · {t.year}
+                            </a>
+                          ) : t.status === 'officiel' ? (
+                            l('Officiel', 'رسمي')
+                          ) : (
+                            l('Estimation', 'تقدير')
+                          )}
                         </div>
                       ))}
                     </td>
@@ -261,12 +311,25 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
       l('Formation'),
       l('Formation'),
       <>
-        <p>{s.fields.map((v) => l(v)).join(join)}</p>
-        {degrees && <h3>{degrees}</h3>}
+        <p>
+          {architecture
+            ? l(
+                'Le cycle d’architecture dure douze semestres. Les ateliers de projet associent dessin, conception des bâtiments, techniques de construction et étude de la ville.',
+                'يمتد تكوين المهندس المعماري على اثني عشر فصلاً. تجمع ورشات المشروع بين الرسم وتصميم المباني وتقنيات البناء ودراسة المدينة.',
+              )
+            : s.fields.map((v) => l(v)).join(join)}
+        </p>
+        {degrees && !s.programs?.length && <h3>{degrees}</h3>}
         {s.programs?.map((p, j) => (
-          <p key={j}>
-            {p.name[lang]} · {l(p.degree)} · {years(p.duration)}
-          </p>
+          <div key={j} className="program">
+            <strong>{p.name[lang]}</strong>
+            <span>{years(p.duration)}</span>
+            <span>
+              {l('Bac + ', 'بكالوريا + ')}
+              {p.duration}
+            </span>
+            <span>{s.cities.length > 1 ? s.cities.length + l(' villes', ' مدن') : cities(s)}</span>
+          </div>
         ))}
       </>,
     );
@@ -274,13 +337,32 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
     add(
       'fees',
       l('Frais'),
-      l('Frais et bourses', 'الرسوم والمنح'),
-      <>
-        <strong className={s.isFree ? 'free' : ''}>{money}</strong>
+      labels.fees,
+      <div className="funding">
+        {money && (
+          <div>
+            <h3 className={s.isFree ? 'free' : ''}>{s.isFree ? '0 ' + unit : money}</h3>
+            {architecture && (
+              <p>
+                {l(
+                  'Scolarité gratuite. Frais de dossier du concours 2026 de 100 DH.',
+                  'الدراسة مجانية. بلغت رسوم ملف مباراة 2026 مائة درهم.',
+                )}
+              </p>
+            )}
+          </div>
+        )}
         {s.scholarships?.map((v, j) => (
-          <p key={j}>{v[lang]}</p>
+          <div key={j}>
+            <h3>
+              <a href="https://www.minhaty.ma/" target="_blank" rel="noreferrer">
+                {l('Bourse Minhaty', 'منحة منحتي')}
+              </a>
+            </h3>
+            <p>{v[lang]}</p>
+          </div>
         ))}
-      </>,
+      </div>,
     );
   if (s.careers?.length)
     add(
@@ -299,7 +381,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
       l('Questions'),
       l('Questions fréquentes', 'أسئلة شائعة'),
       s.faq.map((f, j) => (
-        <details key={j}>
+        <details key={j} open={j === 0}>
           <summary>{f.question[lang]}</summary>
           <p>{f.answer[lang]}</p>
         </details>
@@ -361,7 +443,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
           <div>
             <div className="row">
               <Link to={typeof back === 'string' && back.startsWith(base) ? back : base}>
-                {rtl ? '→' : '←'} {l('Écoles', 'المدارس')}
+                {rtl ? '→' : '←'} {l('Toutes les écoles', 'جميع المدارس')}
               </Link>
               <img className="brand mobile" src="/tilmid-logo.png" alt="Tilmid" />
             </div>
@@ -375,7 +457,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
                   </p>
                 )}
                 <p className="desktop">
-                  {type} · {cities(s)}
+                  {rtl ? type : 'Établissement ' + type.toLowerCase()}. {cities(s)}.
                 </p>
               </div>
             </div>
@@ -389,7 +471,25 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
               {compare(parent)}
             </div>
           </div>
-          {s.coverUrl && <img className="cover desktop" src={s.coverUrl} alt={title} />}
+          {s.coverUrl && (
+            <figure className="cover desktop">
+              <img
+                src={s.coverUrl}
+                alt={
+                  architecture
+                    ? l('Entrée de l’ENA de Rabat', 'مدخل المدرسة الوطنية للهندسة المعمارية بالرباط')
+                    : title
+                }
+              />
+              {architecture && (
+                <figcaption>
+                  <a href="https://lematin.ma/express/2020/acces-aux-etablissements-formation-ministere-lamenagement-territoire-opte-selection-nationale/340113.html">
+                    {l('Campus de Rabat', 'فرع الرباط')} · Le Matin
+                  </a>
+                </figcaption>
+              )}
+            </figure>
+          )}
         </div>
       </div>
       <div className="facts">
@@ -406,7 +506,8 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
         <div className="wrap">
           {sections.map((x) => (
             <a key={x.id} aria-current={active === x.id ? 'location' : undefined} href={'#' + x.id}>
-              {x.label}
+              <span className="desktop">{labels[x.id] ?? x.label}</span>
+              <span className="mobile">{x.label}</span>
             </a>
           ))}
         </div>
@@ -426,19 +527,29 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
         </div>
         <aside>
           <div className="desktop">
-            <Reminder s={s} />
+            <Reminder s={s} year={expired ? next : a?.year} />
           </div>
           <div className="sources">
             <h3>{l('Sources', 'المصادر')}</h3>
+            {architecture && s.isNetwork && (
+              <a href="https://ena.enarabat.ac.ma/">
+                {l('Site officiel de l’ENA de Rabat', 'الموقع الرسمي لمدرسة الرباط')}
+              </a>
+            )}
             {s.officialWebsite && (
               <a href={s.officialWebsite}>{l('Site officiel de l’école', 'الموقع الرسمي للمؤسسة')}</a>
             )}
             {a?.noticeUrl && <a href={a.noticeUrl}>{l('Avis de concours', 'إعلان المباراة')}</a>}
-            {s.sources.map((source) => (
-              <a key={source.url} href={source.url}>
-                {source.label}
-              </a>
-            ))}
+            <details>
+              <summary>
+                {l('Autres références', 'مراجع أخرى')} ({s.sources.length})
+              </summary>
+              {s.sources.map((source) => (
+                <a key={source.url} href={source.url}>
+                  {rtl ? new URL(source.url).hostname : source.label}
+                </a>
+              ))}
+            </details>
             {s.verifiedAt && (
               <p>
                 {l('Vérifié par Tilmid le ', 'تحققت تلميذ من المعلومات بتاريخ ')}
@@ -468,7 +579,9 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
                 <Link key={i.id} to={route(i)}>
                   <h3>{name(i)}</h3>
                   <p>
-                    {l(types[i.type])} · {cities(i)}
+                    {l(types[i.type])} ·{' '}
+                    {i.cities.length > 1 ? i.cities.length + l(' villes', ' مدن') : cities(i)}{' '}
+                    {duration(i) && ' · ' + duration(i)}
                   </p>
                 </Link>
               ))}
@@ -486,7 +599,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
       </div>
       {show && (
         <Modal title={alert} close={() => set(false)}>
-          <Reminder s={s} />
+          <Reminder s={s} year={expired ? next : a?.year} />
         </Modal>
       )}
       {bar}

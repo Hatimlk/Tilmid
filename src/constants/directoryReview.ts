@@ -1,3 +1,4 @@
+import { presentSchool } from './schoolPresentation';
 import { Institution } from './institutions';
 import { Info } from './schoolInfo';
 import { School } from './schools';
@@ -24,6 +25,21 @@ function inherit(c: School, network: Institution, review: Publication): School {
   const sameYear = !own || !shared || own.year === shared.year;
   return {
     ...c,
+    verifiedAt: c.verifiedAt ?? network.verifiedAt,
+    programs: c.programs ?? network.programs,
+    careers: c.careers ?? network.careers,
+    scholarships: c.scholarships ?? network.scholarships,
+    faq: c.faq ?? network.faq,
+    ...(network.slug === 'ena' && c.city === 'Rabat'
+      ? {
+          logoUrl: network.logoUrl,
+          coverUrl: network.coverUrl,
+          officialWebsite: 'https://ena.enarabat.ac.ma/',
+        }
+      : {}),
+    ...(network.slug === 'ena' && c.city === 'Agadir'
+      ? { logoUrl: '/schools/ENAA_color_60px.png', officialWebsite: 'https://enaagadir.ac.ma/' }
+      : {}),
     durationMin: c.durationMin ?? network.durationMin,
     durationMax: c.durationMax ?? network.durationMax,
     feesMin: c.feesMin ?? network.feesMin,
@@ -42,20 +58,24 @@ function inherit(c: School, network: Institution, review: Publication): School {
 export function resolveReview(s: Institution, r: Publication | undefined, preview = false): Institution {
   if (!r || r.slug !== s.slug || (!r.verifiedAt && !preview)) return s;
   const patch = r.patch;
-  const network: Institution = {
+  const network: Institution = presentSchool({
     ...s,
     ...patch,
     verifiedAt: r.verifiedAt ?? undefined,
     admission: patch.admission ? { ...s.admission, ...patch.admission } : s.admission,
     sources: sources(s.sources, patch.sources ?? []),
     thresholds: r.thresholds.length ? r.thresholds : s.thresholds,
-  };
+  });
   network.campuses = s.campuses.map((c) =>
     s.isNetwork
       ? inherit(c, network, r)
       : {
           ...c,
           ...patch,
+          programs: network.programs,
+          careers: network.careers,
+          scholarships: network.scholarships,
+          faq: network.faq,
           admission: network.admission,
           sources: network.sources,
           thresholds: network.thresholds,

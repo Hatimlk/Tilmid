@@ -1023,3 +1023,118 @@
     display: none;
   }
 }
+.schools.profile {
+  & .mast .cover {
+    position: relative;
+    overflow: hidden;
+    min-height: 258px;
+    align-self: stretch;
+    flex: 0 0 27%;
+    background: #2c3eff;
+  }
+  & .cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 78% center;
+  }
+  & .cover figcaption {
+    position: absolute;
+    bottom: 12px;
+    inset-inline-end: 12px;
+    font-size: 13px;
+    background: #0f172adc;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 8px;
+  }
+  & .identity img[src$='ena-logo.png'] {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 50% center;
+  }
+  & .steps p {
+    margin-top: 5px;
+  }
+  & .program {
+    display: flex;
+    align-items: center;
+    gap: 12px 22px;
+    flex-wrap: wrap;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    margin-top: 16px;
+  }
+  & .program strong {
+    margin-inline-end: auto;
+    font-size: 18px;
+  }
+  & .funding {
+    display: grid;
+    gap: 22px;
+  }
+  & .funding h3,
+  & .reminder h2 {
+    font-size: 23px;
+  }
+  & #jobs .chips strong {
+    background: var(--soft);
+    border: 0;
+    padding: 12px 16px;
+  }
+  & summary {
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+  }
+  & summary::-webkit-details-marker {
+    display: none;
+  }
+  & summary:after {
+    content: '+';
+    color: var(--blue);
+    font-size: 24px;
+    line-height: 1;
+  }
+  & details[open] > summary:after {
+    content: '−';
+  }
+  & #faq details {
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  & .sources details a {
+    display: block;
+    margin-bottom: 15px;
+  }
+  & .tableBox {
+    overflow-x: auto;
+  }
+  @media (min-width: 801px) {
+    & .mast .identity h1 {
+      font-size: clamp(31px, 3.1vw, 39px);
+    }
+    & .funding {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .steps {
+      gap: 24px;
+    }
+  }
+  @media (max-width: 800px) {
+    & .program strong {
+      width: 100%;
+    }
+    & .program {
+      padding: 14px;
+      gap: 10px 16px;
+    }
+  }
+}
