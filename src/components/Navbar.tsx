@@ -72,7 +72,8 @@ export const Navbar: React.FC = () => {
   const NavLink: React.FC<{ item: NavItem; mobile?: boolean }> = ({ item, mobile }) => {
     const { t } = useTranslation();
     const isDropdown = !!item.subItems;
-    const isActive = location.pathname === item.href;
+    const isActive = location.pathname === item.href ||
+      (item.href === '/higher-schools' && location.pathname.startsWith('/higher-schools/'));
 
     if (isDropdown) {
       return (

@@ -3,7 +3,6 @@ import {
   MapPin,
   GraduationCap,
   Route,
-  Lightbulb,
   Wallet,
   Briefcase,
   MessagesSquare,
@@ -49,7 +48,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
   useEffect(() => {
     const els = [...document.querySelectorAll<HTMLElement>('.content section')];
     const onScroll = () => {
-      const id = els.filter((el) => el.getBoundingClientRect().top <= 100).pop()?.id || els[0]?.id;
+      const id = els.filter((el) => el.getBoundingClientRect().top <= 176).pop()?.id || els[0]?.id;
       activate(id);
     };
     onScroll();
@@ -255,23 +254,12 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
       l('Que vas-tu étudier ?', 'ماذا ستدرس؟'),
       <>
         <div className="overview">
-          <div>
-            {guide.intro && <p>{guide.intro}</p>}
-            <div className="subjects">
-              {s.fields.map((v) => (
-                <span key={v}>{l(v)}</span>
-              ))}
-            </div>
+          {guide.intro && <p>{guide.intro}</p>}
+          <div className="subjects">
+            {s.fields.map((v) => (
+              <span key={v}>{l(v)}</span>
+            ))}
           </div>
-          {guide.exercise && (
-            <div className="exercise">
-              <strong>
-                <Lightbulb size={19} />
-                {l('À toi d’essayer', 'جرّب بنفسك')}
-              </strong>
-              <p>{guide.exercise}</p>
-            </div>
-          )}
         </div>
         {degrees && !s.programs?.length && (
           <div className="program">
@@ -404,7 +392,6 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
               <Link to={typeof back === 'string' && back.startsWith(base) ? back : base}>
                 {rtl ? '→' : '←'} {l('Toutes les écoles', 'جميع المدارس')}
               </Link>
-              <img className="brand mobile" src="/tilmid-logo.png" alt="Tilmid" />
             </div>
             <div className="identity">
               <Mark s={s} />

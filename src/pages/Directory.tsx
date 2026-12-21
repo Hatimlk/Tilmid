@@ -1,7 +1,7 @@
 import { ReactNode, useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Menu, X, Heart } from 'lucide-react';
+import { X, Heart } from 'lucide-react';
 import { Institution as School, INSTITUTIONS } from '../constants/institutions';
 import { citiesAr } from '../constants/schoolInfo';
 import ar from '../locales/ar.json';
@@ -112,49 +112,10 @@ export function useCopy() {
   };
 }
 export function Shell({ children, detail = false }: { children: ReactNode; detail?: boolean }) {
-  const { l, rtl } = useCopy();
-  const { i18n } = useTranslation();
-  const [open, set] = useState(false);
-  const cta = l('Faire mon orientation', 'ابدأ توجيهي');
+  const { rtl } = useCopy();
   return (
     <div className={'schools ' + (detail ? 'profile' : 'catalog')} dir={rtl ? 'rtl' : 'ltr'}>
-      <header className="wrap top">
-        <Link to="/">
-          <img className="brand" src="/tilmid-logo.png" alt="Tilmid" />
-        </Link>
-        <nav className={open ? 'expanded' : ''}>
-          <Link to="/tawjih">{l('Orientation', 'التوجيه')}</Link>
-          <Link aria-current="page" to={base} onClick={() => set(false)}>
-            {l('Écoles', 'المدارس')}
-          </Link>
-          <Link to="/coaching-offer">{l('Accompagnement', 'المواكبة')}</Link>
-          <Link className="mobile" to="/tawjih/inscription">
-            {cta}
-          </Link>
-        </nav>
-        <button className="language" onClick={() => i18n.changeLanguage(rtl ? 'fr' : 'ar')}>
-          {rtl ? 'Français' : 'العربية'}
-        </button>
-        <Link className="btn desktop" to="/tawjih/inscription">
-          {cta}
-        </Link>
-        <button
-          aria-label={l('Menu', 'القائمة')}
-          aria-expanded={open}
-          className="mobile"
-          onClick={() => set(!open)}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
-      </header>
-      <main>{children}</main>
-      <footer className="wrap">
-        <span>© 2026 Tilmid</span>
-        <a href="mailto:contact@tilmide.ma">contact@tilmide.ma</a>
-        <a dir="ltr" href="tel:+212708838299">
-          +212 708 838 299
-        </a>
-      </footer>
+      {children}
     </div>
   );
 }

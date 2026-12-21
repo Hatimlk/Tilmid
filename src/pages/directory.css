@@ -36,8 +36,7 @@
     font-size: 19px;
   }
   & p,
-  & dt,
-  & footer {
+  & dt {
     color: var(--muted);
     font-weight: 400;
   }
@@ -57,9 +56,6 @@
     box-shadow: 0 0 0 2px white;
   }
   & .row,
-  & .top,
-  & .top nav,
-  & footer,
   & .actions,
   & .btn,
   & .search,
@@ -99,54 +95,9 @@
   & .btn:disabled {
     opacity: 0.6;
   }
-  & .top {
-    height: 76px;
-    gap: 26px;
-    color: #334155;
-    font-weight: 700;
-    position: relative;
-    z-index: 3;
-  }
-  & .brand {
-    width: 86px;
-    height: 52px;
-    object-fit: contain;
-    transform: scale(2.1);
-    pointer-events: none;
-  }
-  & .top nav {
-    gap: 28px;
-    margin-inline-start: 6px;
-  }
-  & .top nav a {
-    padding: 9px 0;
-    border-bottom: 3px solid transparent;
-  }
-  & .top nav [aria-current],
-  & .top nav a:hover {
-    color: var(--blue);
-    border-color: #0095ff;
-  }
-  & .language,
-  & footer span,
-  & .guidance .row > div {
-    margin-inline-start: auto;
-  }
-  & footer span,
   & .guidance .row > div {
     margin-inline-start: 0;
     margin-inline-end: auto;
-  }
-  & .top .btn {
-    border-radius: 40px;
-    min-height: 48px;
-    padding-inline: 21px;
-  }
-  & footer {
-    gap: 24px;
-    padding: 24px 0;
-    font-size: 15px;
-    flex-wrap: wrap;
   }
   & .hero,
   & .mast {
@@ -479,10 +430,6 @@
 }
 @media (max-width: 920px) {
   .schools {
-    & .top,
-    & .top nav {
-      gap: 14px;
-    }
     & .listing {
       gap: 16px;
     }
@@ -496,12 +443,10 @@
 }
 @media (max-width: 800px) {
   .schools {
-    padding-bottom: 80px;
     & .wrap {
       width: calc(100% - 32px);
     }
     & .desktop,
-    & .top nav,
     & .hero p,
     & .hero:after,
     & .schoolCard dl,
@@ -510,23 +455,6 @@
     }
     & .mobile {
       display: flex;
-    }
-    & .top {
-      height: 60px;
-      gap: 24px;
-    }
-    & .brand {
-      width: 76px;
-      height: 44px;
-    }
-    & .top nav.expanded {
-      display: grid;
-      position: absolute;
-      top: 100%;
-      background: white;
-      padding: 16px;
-      inset-inline: -16px;
-      margin: 0;
     }
     & .hero {
       padding: 24px 0 20px;
@@ -645,9 +573,6 @@
     & .compareGrid {
       grid-template-columns: 1fr;
     }
-    & footer {
-      gap: 12px;
-    }
   }
 }
 @media (max-width: 650px) {
@@ -657,6 +582,10 @@
 }
 
 .schools.profile {
+  --navbar-height: 77px;
+  @media (min-width: 1024px) {
+    --navbar-height: 85px;
+  }
   & .mast {
     padding: 28px 0 32px;
   }
@@ -712,7 +641,7 @@
   }
   & .toc {
     position: sticky;
-    top: 0;
+    top: var(--navbar-height);
     z-index: 2;
     background: white;
     border-bottom: 1px solid var(--line);
@@ -739,7 +668,7 @@
     padding: 40px 0 55px;
   }
   & .content section {
-    scroll-margin-top: 76px;
+    scroll-margin-top: calc(var(--navbar-height) + 76px);
   }
   & .content section + section {
     margin-top: 20px;
@@ -820,15 +749,8 @@
 }
 @media (max-width: 800px) {
   .schools.profile {
-    & .top {
-      display: none;
-    }
     & .mast {
       padding: 8px 0 20px;
-    }
-    & .mast .brand {
-      filter: brightness(0) invert(1);
-      width: 70px;
     }
     & .identity {
       gap: 14px;
@@ -881,7 +803,6 @@
     }
   }
 }
-.schools .top > a:first-child,
 .schools .mast .row {
   overflow: clip;
 }
@@ -902,9 +823,6 @@
 .schools .bacs button:focus-visible {
   outline-offset: -4px;
 }
-.schools .top > a:first-child:focus-visible {
-  outline-offset: 0;
-}
 .schools .summary {
   font-size: 16px;
 }
@@ -922,9 +840,6 @@
 
 .schools .bacNote {
   margin-bottom: 16px;
-}
-.schools .top nav a {
-  min-height: 44px;
 }
 .schools .mobile.tools .secondary {
   display: flex;
@@ -1017,9 +932,7 @@
 }
 .schools.profile {
   padding-bottom: 0;
-  & main {
-    background: #f5f7fc;
-  }
+  background: #f5f7fc;
   & .mast {
     isolation: isolate;
     position: relative;
@@ -1037,7 +950,6 @@
     margin: 20px 0 24px;
   }
   & .schoolType,
-  & .exercise strong,
   & .locations a,
   & .content h2 {
     display: flex;
@@ -1102,26 +1014,8 @@
     line-height: 1.65;
     font-weight: 500;
   }
-  & .overview {
-    display: grid;
-    grid-template-columns: 1.4fr 1fr;
-    align-items: start;
-    gap: 24px;
-  }
   & .overview p {
     margin-top: 0;
-  }
-  & .exercise {
-    background: #e9f8f6;
-    padding: 18px 20px;
-    border-radius: 14px;
-  }
-  & .exercise strong {
-    color: #08695e;
-    margin-bottom: 6px;
-  }
-  & .exercise p {
-    color: #184b49;
   }
   & .subjects {
     display: flex;
@@ -1219,10 +1113,6 @@
       padding: 18px 16px;
       border-radius: 16px;
     }
-    & .overview {
-      grid-template-columns: 1fr;
-      gap: 16px;
-    }
     & .content h2 {
       font-size: 20px;
       gap: 8px;
@@ -1232,9 +1122,6 @@
     }
     & .columns {
       padding-top: 14px;
-    }
-    & .exercise {
-      padding: 14px;
     }
   }
 }

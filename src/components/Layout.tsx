@@ -56,10 +56,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { id: 'testimonials', label: 'قصص النجاح', icon: Star }
   ];
 
-  if (location.pathname.startsWith("/higher-schools")) return <>{children}</>;
+  const isCatalog = location.pathname.replace(/\/$/, '') === '/higher-schools';
+  const isDirectory = isCatalog || location.pathname.startsWith('/higher-schools/');
 
   return (
-    <div className="min-h-screen flex flex-col bg-white overflow-x-hidden">
+    <div className={`min-h-screen flex flex-col bg-white ${isDirectory ? 'overflow-x-clip' : 'overflow-x-hidden'} ${isCatalog ? 'max-[801px]:pb-24' : ''}`}>
       {!isAdminRoute && !isLoginRoute && <Navbar />}
 
       {/* Scroll Progress Bar (Top Sticky) */}
@@ -140,7 +141,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Floating Action Buttons */}
       {!isLoginRoute && (
-      <div className={`fixed ${isOfferPage || isProgramPage ? 'bottom-24 md:bottom-10' : 'bottom-10'} right-6 z-40 flex flex-col gap-5 items-center transition-all`}>
+      <div className={`fixed ${isCatalog ? 'bottom-24 min-[801px]:bottom-10' : isOfferPage || isProgramPage ? 'bottom-24 md:bottom-10' : 'bottom-10'} right-6 z-40 flex flex-col gap-5 items-center transition-all`}>
         
         {/* Scroll To Top */}
         <button
