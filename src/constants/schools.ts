@@ -1,3 +1,4 @@
+import extraCampuses from '../data/directory-campuses.json';
 import reviewedDomains from '../data/directory-domains.json';
 import { Info, arabicName, groupBacs, supplements } from './schoolInfo';
 import schoolsDataset from '../data/ecoles_superieures_maroc_2026_complet.json';
@@ -60,6 +61,8 @@ export interface School extends Info {
   sourceUrl?: string;
   contestSourceUrl?: string;
   verificationLevel?: string;
+  /** Slug of the main campus, for an extra campus of a school that is not a network. */
+  parentSlug?: string;
 }
 
 export const FIELDS = [
@@ -156,7 +159,7 @@ export const SCHOOL_DATASET_META = {
   sources: dataset.sources,
 };
 
-export const SCHOOLS: School[] = dataset.data.map((row, index) => {
+const datasetSchools: School[] = dataset.data.map((row, index) => {
   const slug = campusSlug(row);
   const access = row["Mode d'accès"];
   const deadline = row['Date limite 2026'];
@@ -205,6 +208,19 @@ export const SCHOOLS: School[] = dataset.data.map((row, index) => {
     verificationLevel: row['Niveau de vérification'] || undefined,
   };
 });
+
+// Appended after the dataset: numeric ids are positions, and saved favourites rely on them.
+export const SCHOOLS: School[] = [
+  ...datasetSchools,
+  ...Object.entries(extraCampuses).flatMap(([parentSlug, cities]) => {
+    const parent = datasetSchools.find((s) => s.slug === parentSlug);
+    if (!parent) throw Error('Campus sans école : ' + parentSlug);
+    return cities.map((city) => {
+      const slug = parentSlug + '--' + toSlug(city);
+      return { ...parent, id: slug, slug, city, parentSlug };
+    });
+  }),
+];
 
 export const CITIES = Array.from(new Set(SCHOOLS.map((s) => s.city))).sort((a, b) =>
   a.localeCompare(b, 'fr'),

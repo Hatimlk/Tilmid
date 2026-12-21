@@ -22,3 +22,13 @@ CREATE TABLE IF NOT EXISTS directory_thresholds (
  PRIMARY KEY (slug,campus,year),
  FOREIGN KEY (slug) REFERENCES directory_reviews(slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS directory_imports (
+ slug VARCHAR(191) PRIMARY KEY,
+ payload JSON NOT NULL,
+ additions JSON NOT NULL,
+ differences JSON NOT NULL,
+ published_at DATETIME DEFAULT NULL,
+ published_by INT DEFAULT NULL,
+ FOREIGN KEY (slug) REFERENCES directory_schools(slug),
+ FOREIGN KEY (published_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

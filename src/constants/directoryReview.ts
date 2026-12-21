@@ -8,6 +8,7 @@ export interface Publication {
   verifiedAt: string | null;
   patch: Partial<Info> & { degree?: string };
   thresholds: NonNullable<Info['thresholds']>;
+  additions?: Record<string, unknown>;
 }
 export interface Review extends Publication {
   title: string;
@@ -84,7 +85,43 @@ export function resolveReview(s: Institution, r: Publication | undefined, previe
   );
   return network;
 }
+const inherited = [
+  'accessLevel',
+  'admissionMode',
+  'admissionNote',
+  'durationMin',
+  'durationMax',
+  'durationNote',
+  'isFree',
+  'feesMin',
+  'feesMax',
+  'feesNote',
+  'diplomas',
+  'recognizedByState',
+  'acceptedBacs',
+  'courses',
+  'careerNames',
+] as const;
+const empty = (v: unknown) => v == null || v === '' || (Array.isArray(v) && !v.length);
+function fill<T extends object>(target: T, values: Record<string, unknown>): T {
+  const gaps = Object.entries(values).filter(([k, v]) => !empty(v) && empty(target[k as keyof T]));
+  return { ...target, ...Object.fromEntries(gaps) };
+}
+// Imported values only fill gaps. Keys such as "website:<campus>" belong to a single campus.
+export function applyImport(s: Institution, additions?: Record<string, unknown>): Institution {
+  if (!additions) return s;
+  const shared = Object.fromEntries(Object.entries(additions).filter(([k]) => !k.includes(':')));
+  const school = fill(s, shared);
+  const common = s.isNetwork ? Object.fromEntries(inherited.map((k) => [k, school[k]])) : shared;
+  school.campuses = s.campuses.map((c) =>
+    fill(c, { ...common, officialWebsite: additions['website:' + c.slug] ?? shared.officialWebsite }),
+  );
+  return school;
+}
 export function resolveDirectory(items: Institution[], rows: Publication[], preview = false) {
   const bySlug = new Map(rows.map((r) => [r.slug, r]));
-  return items.map((s) => resolveReview(s, bySlug.get(s.slug), preview));
+  return items.map((s) => {
+    const row = bySlug.get(s.slug);
+    return applyImport(resolveReview(s, row, preview), row?.additions);
+  });
 }

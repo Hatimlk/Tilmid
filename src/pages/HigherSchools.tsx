@@ -5,7 +5,7 @@ import { Search, X } from 'lucide-react';
 import SEO from '../components/SEO';
 import { INSTITUTION_CITIES, Institution } from '../constants/institutions';
 import { DEGREES, FIELDS, TYPES, toSlug, degreeGroups } from '../constants/schools';
-import { BACS, citiesAr } from '../constants/schoolInfo';
+import { BACS, citiesAr, isPostBac } from '../constants/schoolInfo';
 import { Mark, Modal, Shell, route, whatsapp, useCopy, useLists, types, modes } from './Directory';
 
 const normalize = (s: string) =>
@@ -49,7 +49,7 @@ const makeIndex = (items: Institution[]) =>
         field: c.fields,
         degree: degreeGroups(c.degree),
         city: [c.city],
-        bac: c.acceptedBacs ?? s.acceptedBacs ?? c.bacGroups ?? [],
+        bac: isPostBac(c) ? (c.acceptedBacs ?? s.acceptedBacs ?? c.bacGroups ?? []) : [],
         admission: mode ? [modes[mode]] : c.admissionMethods.includes('Sélection') ? ['Sélection'] : [],
         fees: free == null ? [] : [free ? 'Gratuit' : 'Payant'],
         duration: years ? [years <= 2 ? '2 ans' : years <= 5 ? '3 à 5 ans' : '6 ans et plus'] : [],

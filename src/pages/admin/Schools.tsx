@@ -34,6 +34,9 @@ export default function Schools() {
         <p>
           {pending.length} brouillons à contrôler · {rows.length - pending.length} fiches publiées
         </p>
+        <Link to={root + '/imports'} className={link}>
+          Voir les brouillons importés →
+        </Link>
         <input
           className="p-3 rounded-xl border w-full"
           placeholder="Rechercher une école ou un sigle"

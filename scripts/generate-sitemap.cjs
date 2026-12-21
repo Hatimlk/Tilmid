@@ -15,7 +15,11 @@ const toSlug = (s) =>
 const dataset = JSON.parse(
   fs.readFileSync(path.join(root, 'src/data/ecoles_superieures_maroc_2026_complet.json'), 'utf8')
 );
-const schoolSlugs = [...new Set(dataset.data.map((row) => toSlug(`${row.Sigle || row['Établissement']}-${row['Ville']}`)))];
+const extraCampuses = JSON.parse(fs.readFileSync(path.join(root, 'src/data/directory-campuses.json'), 'utf8'));
+const schoolSlugs = [...new Set([
+  ...dataset.data.map((row) => toSlug(`${row.Sigle || row['Établissement']}-${row['Ville']}`)),
+  ...Object.entries(extraCampuses).flatMap(([parent, cities]) => cities.map((city) => `${parent}--${toSlug(city)}`)),
+])];
 
 // Public, indexable routes only. Admin, login, student area and form pages are noindex
 // and must not be listed. Routes that do not exist in src/App.tsx must not be listed either.

@@ -15,7 +15,7 @@ import { ReactNode, useState, useEffect } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import SEO from '../components/SEO';
 import { buildInstitution, Institution } from '../constants/institutions';
-import { BACS, Bac } from '../constants/schoolInfo';
+import { ACCESS, BACS, Bac } from '../constants/schoolInfo';
 import { Shell, Mark, base, route, useCopy, useLists, types } from './Directory';
 
 export function InstitutionDetail() {
@@ -56,16 +56,26 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
     return () => window.removeEventListener('scroll', onScroll);
   }, [s.slug, s.verifiedAt]);
   const back = location.state?.from;
+  const multiCampus = s.campuses.length > 1;
   const architecture = parent.slug === 'ena' && !!s.verifiedAt;
   const title = architecture && s.isNetwork && !rtl ? 'École Nationale d’Architecture' : name(s),
     type = l(types[s.type]);
   const money = fees(s) + (s.feesMin != null && !s.isFree ? ' ' + unit : '');
   const join = rtl ? '، ' : ', ';
-  const degrees = s.degrees.map((v) => l(v)).join(join);
+  const degrees = (s.degrees.length ? s.degrees.map((v) => l(v)) : (s.diplomas ?? [])).join(join);
+  const access = s.accessLevel ? ACCESS[s.accessLevel][lang] : '';
+  // Imported notes exist in French only.
+  const note = (v?: string) =>
+    v && (
+      <p lang="fr" dir="ltr">
+        {v}
+      </p>
+    );
   const facts = [
     ['Durée', duration(s)],
     ['Frais', money],
     ['Admission', admission(s)],
+    [l('Accès', 'الولوج'), access],
     ['Diplôme', degrees],
     ['Campus', s.cities.length > 1 ? s.cities.length + l(' villes', ' مدن') : cities(s)],
   ].filter(([, v]) => v);
@@ -78,7 +88,8 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca' }).format(new Date());
   const expired = a?.deadline && a.deadline < today;
   const contest = s.admissionMode === 'concours';
-  const groups = s.acceptedBacs ?? s.bacGroups ?? [];
+  const groups =
+    s.accessLevel && s.accessLevel !== 'apres_bac' ? [] : (s.acceptedBacs ?? s.bacGroups ?? []);
   const sections: { id: string; label: string; heading: string; body: ReactNode }[] = [];
   function add(id: string, label: string, heading: string, body: ReactNode) {
     sections.push({ id, label, heading, body });
@@ -123,6 +134,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
             </h3>
           </div>
         )}
+        {note(s.admissionNote)}
         {!a?.steps?.length && (
           <p>
             {s.admissionMode === 'acces_ouvert'
@@ -214,12 +226,12 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
   add(
     'campus',
     l('Campus'),
-    s.isNetwork ? l('Où étudier ?', 'أين تدرس؟') : l('Localisation', 'الموقع'),
+    multiCampus ? l('Où étudier ?', 'أين تدرس؟') : l('Localisation', 'الموقع'),
     <>
       <div className="locations">
         {s.campuses.map((c) => (
           <div key={c.slug}>
-            {s.isNetwork ? (
+            {multiCampus ? (
               <Link to={base + '/' + c.slug}>
                 <strong>{l(c.city)}</strong>
               </Link>
@@ -237,17 +249,23 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
               {l('Voir la carte', 'الخريطة')}
               <ArrowUpRight size={16} />
             </a>
+            {c.officialWebsite && (
+              <a href={c.officialWebsite} target="_blank" rel="noreferrer">
+                {l('Site officiel', 'الموقع الرسمي')}
+                <ArrowUpRight size={16} />
+              </a>
+            )}
           </div>
         ))}
       </div>
-      {parent.isNetwork && parent !== s && (
+      {parent.campuses.length > 1 && parent !== s && (
         <Link className="networkLink" to={route(parent)}>
           {l('Voir tous les campus', 'جميع الفروع')}
         </Link>
       )}
     </>,
   );
-  if (s.fields.length || degrees || s.programs?.length)
+  if (s.fields.length || degrees || s.programs?.length || s.courses?.length)
     add(
       'formation',
       l('Formation'),
@@ -260,8 +278,17 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
               <span key={v}>{l(v)}</span>
             ))}
           </div>
+          {note(s.durationNote)}
+          {s.recognizedByState && (
+            <p>
+              {l(
+                'Établissement présent sur la liste des écoles reconnues par l’État (janvier 2025).',
+                'مؤسسة مدرجة في لائحة المؤسسات المعترف بها من طرف الدولة (يناير 2025).',
+              )}
+            </p>
+          )}
         </div>
-        {degrees && !s.programs?.length && (
+        {degrees && !s.programs?.length && !s.courses?.length && (
           <div className="program">
             <strong>{degrees}</strong>
           </div>
@@ -277,6 +304,14 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
             <span>{s.cities.length > 1 ? s.cities.length + l(' villes', ' مدن') : cities(s)}</span>
           </div>
         ))}
+        {!s.programs?.length &&
+          s.courses?.map((p, j) => (
+            <div key={j} className="program">
+              <strong lang="fr">{p.name}</strong>
+              <span lang="fr">{p.diploma}</span>
+              {p.durationYears && <span>{years(p.durationYears)}</span>}
+            </div>
+          ))}
       </>,
     );
   if (money || s.scholarships?.length)
@@ -288,6 +323,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
         {money && (
           <div>
             <h3 className={s.isFree ? 'free' : ''}>{s.isFree ? '0 ' + unit : money}</h3>
+            {note(s.feesNote)}
             {architecture && (
               <p>
                 {l(
@@ -310,14 +346,15 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
         ))}
       </div>,
     );
-  if (s.careers?.length)
+  const jobs = s.careers?.length ? s.careers.map((v) => v[lang]) : s.careerNames;
+  if (jobs?.length)
     add(
       'jobs',
       l('Débouchés'),
       l('Débouchés'),
       <div className="chips">
-        {s.careers.map((v, j) => (
-          <strong key={j}>{v[lang]}</strong>
+        {jobs.map((v, j) => (
+          <strong key={j}>{v}</strong>
         ))}
       </div>,
     );
@@ -347,10 +384,10 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
       name: title,
       alternateName: s.acronym,
       url,
-      address: !s.isNetwork
+      address: !multiCampus
         ? { '@type': 'PostalAddress', addressLocality: s.cities[0], addressCountry: 'MA' }
         : undefined,
-      subOrganization: s.isNetwork
+      subOrganization: multiCampus
         ? s.campuses.map((c) => ({
             '@type': 'CollegeOrUniversity',
             name: rtl ? c.nameAr : c.name,

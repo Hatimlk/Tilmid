@@ -92,8 +92,16 @@ const networkInstitutions = Object.entries(VERIFIED_NETWORKS)
   })
   .filter((institution) => institution.campuses.length > 0);
 
-const independentInstitutions = SCHOOLS.filter((school) => !groupedCampusIds.has(school.id)).map((school) =>
-  buildInstitution(`school-${school.id}`, school.name, school.acronym, [school], false),
+const independentInstitutions = SCHOOLS.filter(
+  (school) => !school.parentSlug && !groupedCampusIds.has(school.id),
+).map((school) =>
+  buildInstitution(
+    `school-${school.id}`,
+    school.name,
+    school.acronym,
+    [school, ...SCHOOLS.filter((campus) => campus.parentSlug === school.slug)],
+    false,
+  ),
 );
 
 export const INSTITUTIONS: Institution[] = [...networkInstitutions, ...independentInstitutions].sort((a, b) =>

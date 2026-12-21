@@ -14,7 +14,26 @@ export const BACS = [
 ] as const;
 export type Bac = (typeof BACS)[number];
 export type TextPair = { fr: string; ar: string };
-export interface Info {
+export const ACCESS = {
+  apres_bac: { fr: 'Après le bac', ar: 'بعد البكالوريا' },
+  bac_plus_2: { fr: 'Après un bac+2', ar: 'بعد بكالوريا+2' },
+  bac_plus_3: { fr: 'Après un bac+3', ar: 'بعد بكالوريا+3' },
+};
+/** Values received from the school file, in French only. They fill gaps and never replace a value. */
+export interface Imported {
+  accessLevel?: keyof typeof ACCESS;
+  admissionNote?: string;
+  durationNote?: string;
+  feesNote?: string;
+  diplomas?: string[];
+  recognizedByState?: boolean;
+  courses?: { name: string; diploma: string; durationYears?: number }[];
+  careerNames?: string[];
+}
+/** Without a published level, the catalogue's own CPGE / Bac+2 profile rules a school out. */
+export const isPostBac = (s: { accessLevel?: Imported['accessLevel']; bacProfiles?: string }) =>
+  s.accessLevel ? s.accessLevel === 'apres_bac' : !/CPGE|bac\s*\+\s*[23]/i.test(s.bacProfiles ?? '');
+export interface Info extends Imported {
   nameFr: string;
   nameAr?: string;
   logoUrl?: string;
