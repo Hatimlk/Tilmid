@@ -1,3 +1,4 @@
+import reviewedDomains from '../data/directory-domains.json';
 import { Info, arabicName, groupBacs, supplements } from './schoolInfo';
 import schoolsDataset from '../data/ecoles_superieures_maroc_2026_complet.json';
 
@@ -76,6 +77,8 @@ export const FIELDS = [
   'Lettres & Sciences humaines',
   'Éducation',
   'Défense & Sécurité',
+  'Tourisme & Hôtellerie',
+  'Sport',
 ] as const;
 
 export const ACCESS_LEVELS = ['Après le bac', 'Bac +2', 'Master'] as const;
@@ -187,7 +190,7 @@ export const SCHOOLS: School[] = dataset.data.map((row, index) => {
           : 'public',
     rawType: row.Statut || 'Public',
     city: row.Ville,
-    fields: inferFields(row['Domaine principal']),
+    fields: (reviewedDomains as Record<string, string[]>)[slug] ?? inferFields(row['Domaine principal']),
     accessLevels: inferAccessLevels(cleanDegree(row['Diplôme / niveau']) || '', row["Mode d'accès"]),
     admissionMethods: inferAdmissionMethods(row["Mode d'accès"]),
     network: row['Réseau / catégorie'] || undefined,

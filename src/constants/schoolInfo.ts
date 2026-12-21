@@ -1,6 +1,17 @@
 import ar from '../locales/ar.json';
 
-export const BACS = ['SM A', 'SM B', 'PC', 'SVT', 'Éco', 'Technique', 'Lettres', 'Arts appliqués'] as const;
+export const BACS = [
+  'SM A',
+  'SM B',
+  'PC',
+  'SVT',
+  'Éco',
+  'Technique',
+  'Lettres',
+  'Arts appliqués',
+  'Sciences agronomiques',
+  'Bac professionnel',
+] as const;
 export type Bac = (typeof BACS)[number];
 export type TextPair = { fr: string; ar: string };
 export interface Info {
@@ -20,7 +31,12 @@ export interface Info {
   acceptedBacs?: Bac[];
   // Broad source categories are useful for discovery but cannot prove exclusion.
   bacGroups?: Bac[];
-  thresholds?: { campus: string; year: number; score: number; status: 'officiel' | 'estimation' }[];
+  thresholds?: {
+    campus: string;
+    year: number;
+    score: number;
+    status: 'officiel' | 'estimation' | 'preselection';
+  }[];
   programs?: { name: TextPair; degree: string; duration: number }[];
   scholarships?: TextPair[];
   careers?: TextPair[];

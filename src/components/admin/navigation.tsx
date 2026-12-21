@@ -6,7 +6,7 @@ import {
   MessageCircle, Bell, Star, BarChart3, Activity, GraduationCap, KeyRound,
   Settings, ChevronsLeft, ChevronsRight, X, LogOut,
 } from 'lucide-react';
-import { IMAGES } from '../../constants/images';
+
 
 export interface AdminNavItem {
   path: string;
@@ -48,6 +48,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     title: 'Contenu',
     items: [
+      { path: '/admin/schools', label: 'Écoles supérieures', icon: GraduationCap },
       { path: '/admin/content', label: 'Modules & vidéos', icon: PlayCircle },
       { path: '/admin/library', label: 'Bibliothèque', icon: Library },
       { path: '/admin/tools', label: 'Outils', icon: Wrench },
@@ -131,7 +132,7 @@ const SidebarContent: React.FC<{
 }> = ({ collapsed, onToggleCollapse, onLogout, onCloseMobile }) => (
     <div className="flex flex-col h-full" style={{ background: '#08142F' }}>
       <div className={`flex items-center gap-2.5 px-4 pt-5 pb-6 ${collapsed ? 'justify-center px-2' : ''}`}>
-        <img src={IMAGES.LOGOS.WHITE} alt="Tilmid" className={collapsed ? 'h-7 w-auto' : 'h-8 w-auto'} />
+        <span className="overflow-hidden"><img src="/tilmid-logo.png" alt="Tilmid" className="h-8 w-14 object-contain scale-[2] brightness-0 invert" /></span>
         {!collapsed && <span className="text-[11px] font-black uppercase tracking-[0.14em] text-blue-100/50">Admin</span>}
         {onCloseMobile && (
           <button onClick={onCloseMobile} className="ms-auto lg:hidden text-blue-100/60 hover:text-white p-1">

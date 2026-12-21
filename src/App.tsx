@@ -27,6 +27,7 @@ const AdminAppointments = lazy(() => import('./pages/admin/Appointments').then(m
 const AdminMessages = lazy(() => import('./pages/admin/Messages').then(m => ({ default: m.AdminMessages })));
 const AdminStories = lazy(() => import('./pages/admin/Stories').then(m => ({ default: m.AdminStories })));
 const AdminActivity = lazy(() => import('./pages/admin/Activity').then(m => ({ default: m.AdminActivity })));
+const AdminSchools = lazy(() => import('./pages/admin/Schools'));
 const AdminContent = lazy(() => import('./pages/admin/Content').then(m => ({ default: m.AdminContent })));
 const AdminLibrary = lazy(() => import('./pages/admin/Library').then(m => ({ default: m.AdminLibrary })));
 const AdminPlans = lazy(() => import('./pages/admin/Plans').then(m => ({ default: m.AdminPlans })));
@@ -75,6 +76,7 @@ function App() {
             <Route path="feedback" element={<AdminFeedback />} />
             <Route path="progress" element={<AdminProgress />} />
             <Route path="collective-sessions" element={<AdminCollectiveSessions />} />
+            <Route path="schools/:reviewSlug?" element={<AdminSchools />} />
             <Route path="content" element={<AdminContent />} />
             <Route path="library" element={<AdminLibrary />} />
             <Route path="tools" element={<AdminOutils />} />

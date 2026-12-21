@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/directory.mjs --html",
-    "schools:report": "node scripts/directory.mjs",
+    "schools:report": "node scripts/directory.mjs --local",
+    "schools:api": "node scripts/directory-local.cjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run build",

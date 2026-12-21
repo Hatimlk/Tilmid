@@ -2010,7 +2010,8 @@ app.post('/api/collective-sessions/:id/attendance', requireAdmin, validateBody(S
     }
 });
 
-app.listen(PORT, () => {
+require('./directory')(app, requireAdmin);
+app.listen(PORT, process.env.BIND_ADDRESS || undefined, () => {
     console.log(`Server running on port ${PORT}`);
     ensureRateLimitTable().catch((err) => console.error('Could not prepare rate_limit_events:', err.message));
 });

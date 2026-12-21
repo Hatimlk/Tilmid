@@ -1,3 +1,4 @@
+import {useLocation as useLoginLocation} from 'react-router-dom';
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -130,6 +131,8 @@ const AdminContextPanel: React.FC = () => (
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
+  const requested=useLoginLocation().state?.schoolReturn
+  const destination=typeof requested==='string' && /^\/admin\/schools(?:\/[a-z0-9-]+)?(?:\?campus=[a-z0-9-]+)?$/.test(requested)?requested:'/admin';
   const { login, isAdmin, loading: authLoading } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -144,7 +147,7 @@ export const Login: React.FC = () => {
 
   useEffect(() => { setMounted(true); }, []);
 
-  if (!authLoading && isAdmin) return <Navigate to="/admin" replace />;
+  if (!authLoading && isAdmin) return <Navigate to={destination} replace />;
 
   const handlePasswordKeyEvent = (e: React.KeyboardEvent<HTMLInputElement>) => {
     setCapsLockOn(e.getModifierState && e.getModifierState('CapsLock'));
@@ -169,7 +172,7 @@ export const Login: React.FC = () => {
       setLoading(false);
       setSuccess(true);
       setTimeout(() => {
-        navigate(response.user.role === 'admin' ? '/admin' : '/student-area', { replace: true });
+        navigate(response.user.role === 'admin' ? destination : '/student-area', { replace: true });
       }, 450);
     } catch (err) {
       const apiErr = err as ApiError;

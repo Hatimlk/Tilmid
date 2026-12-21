@@ -393,6 +393,8 @@ $SETTINGS_DEFAULTS = [
     'youtube_url' => 'https://www.youtube.com/@tilmid.official',
 ];
 
+require __DIR__ . '/directory.php';
+
 if ($request_uri === '/api/settings' && $method == 'GET') {
     try {
         $stmt = $pdo->query("SELECT * FROM platform_settings WHERE id = 1");

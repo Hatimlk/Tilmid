@@ -45,3 +45,5 @@ server-php/uploads/*
 credentials*.json
 secrets/
 .secrets
+
+.private/

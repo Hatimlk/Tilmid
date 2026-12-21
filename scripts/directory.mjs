@@ -1,8 +1,31 @@
 import { createServer } from 'vite';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
-const { INSTITUTIONS: schools } = await server.ssrLoadModule('/src/constants/institutions.ts');
-const { FIELDS } = await server.ssrLoadModule('/src/constants/schools.ts');
+const { INSTITUTIONS: original } = await server.ssrLoadModule('/src/constants/institutions.ts');
+const { resolveDirectory } = await server.ssrLoadModule('/src/constants/directoryReview.ts');
+let schools = original;
+if (process.argv.includes('--local')) {
+  const { default: mysql } = await import('../server/node_modules/mysql2/promise.js');
+  const db = await mysql.createConnection({
+    host: '127.0.0.1',
+    user: 'root',
+    database: 'tilmid_directory_local',
+  });
+  const [rows] = await db.query(
+    "SELECT slug,patch,DATE_FORMAT(verified_at,'%Y-%m-%d') verifiedAt FROM directory_reviews",
+  );
+  const [scores] = await db.query('SELECT * FROM directory_thresholds');
+  await db.end();
+  const reviews = rows.map((r) => ({
+    ...r,
+    patch: JSON.parse(r.patch),
+    thresholds: scores
+      .filter((t) => t.slug === r.slug)
+      .map((t) => ({ campus: t.campus, year: t.year, score: Number(t.score), status: 'preselection' })),
+  }));
+  schools = resolveDirectory(original, reviews, true);
+}
+
 await server.close();
 const campuses = schools.flatMap((i) => i.campuses);
 for (const list of [schools, campuses]) {
@@ -22,24 +45,13 @@ function csv(name, rows) {
   );
   console.log(name, rows.length - 1);
 }
-const rules = [
-  /communication(?!s)|média|audiovisuel|cinéma|publicité/i,
-  /beaux.arts|arts visuels|art dramatique|design|art’com/i,
-  /droit|juridique/i,
-  /lettres|langue|humaines|traduction|archéologie|coran|islam|psychologie/i,
-  /éducation|enseignement|normale supérieure/i,
-  /militaire|école royale|défense|sécurité nationale/i,
-];
-const review = schools.flatMap((i) => {
-  const proposals = rules.flatMap((r, j) =>
-    r.test([i.name, ...i.domains, ...i.rawTypes].join(' ')) ? [FIELDS[8 + j]] : [],
-  );
-  return proposals.length || i.fields.includes('Sciences')
-    ? [[i.name, i.cities.join(', '), i.fields.join(', '), i.domains.join(', '), proposals.join(', ')]]
-    : [];
-});
+// Only the unresolved IDs remain in the review queue. Never classify on ambiguous keywords.
+const pending = new Set(JSON.parse(readFileSync('src/data/directory-pending.json', 'utf8')));
+const review = schools
+  .filter((s) => pending.has(s.slug))
+  .map((s) => [s.slug, s.name, s.cities.join(', '), s.fields.join('|'), s.domains.join('|')]);
 csv('domaines-a-valider', [
-  ['École', 'Villes', 'Actuel', 'Domaine source', 'Proposition à valider'],
+  ['Identifiant', 'École', 'Villes', 'Domaines conservés', 'Domaine source'],
   ...review,
 ]);
 const keys =
@@ -52,7 +64,10 @@ const missing = [...campuses, ...schools.filter((i) => i.isNetwork)].flatMap((i)
     return v == null || v === '' || v.length === 0 ? [[i.name, k, i.slug]] : [];
   }),
 );
-csv('donnees-manquantes', [['École', 'Champ manquant', 'Identifiant'], ...missing]);
+csv(process.argv.includes('--local') ? 'donnees-manquantes' : 'donnees-manquantes-public', [
+  ['École', 'Champ manquant', 'Identifiant'],
+  ...missing,
+]);
 
 if (process.argv.includes('--html')) {
   const template = readFileSync('dist/index.html', 'utf8');

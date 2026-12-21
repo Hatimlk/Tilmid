@@ -20,6 +20,10 @@ const labels: Record<string, string> = {
   'Lettres & Sciences humaines': 'الآداب والعلوم الإنسانية',
   Éducation: 'التربية',
   'Défense & Sécurité': 'الدفاع والأمن',
+  'Tourisme & Hôtellerie': 'السياحة والفندقة',
+  Sport: 'الرياضة',
+  'Sciences agronomiques': 'العلوم الزراعية',
+  'Bac professionnel': 'البكالوريا المهنية',
   Public: 'عمومي',
   Privé: 'خاص',
   'Semi-public': 'شبه عمومي',
@@ -197,7 +201,7 @@ export function Modal({ title, close, children }: { title: string; close: () => 
     </dialog>
   );
 }
-export function useLists() {
+export function useLists(items = INSTITUTIONS) {
   const fav = useFavorites(),
     cmp = useCompareList();
   const { l, name, cities, duration, admission, fees, unit } = useCopy();
@@ -230,7 +234,7 @@ export function useLists() {
       </button>
     );
   };
-  const selected = INSTITUTIONS.filter((s) => action(cmp, s)['aria-pressed']);
+  const selected = items.filter((s) => action(cmp, s)['aria-pressed']);
   const title = l('Comparer', 'المقارنة');
   const bar = selected.length > 0 && (
     <>

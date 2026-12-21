@@ -1,0 +1,375 @@
+{
+  "arm-meknes": [
+    "Défense & Sécurité"
+  ],
+  "art-com-sup-casablanca": [
+    "Arts & Design",
+    "Communication & Médias"
+  ],
+  "art-com-sup-rabat": [
+    "Arts & Design",
+    "Communication & Médias"
+  ],
+  "com-sup-casablanca": [
+    "Communication & Médias"
+  ],
+  "edhh-rabat": [
+    "Lettres & Sciences humaines"
+  ],
+  "emadu-fes": [
+    "Architecture",
+    "Arts & Design"
+  ],
+  "ens-rabat-rabat": [
+    "Éducation"
+  ],
+  "ens-fes-fes": [
+    "Éducation"
+  ],
+  "ens-marrakech-marrakech": [
+    "Éducation"
+  ],
+  "ens-meknes-meknes": [
+    "Éducation"
+  ],
+  "ens-tetouan-tetouan": [
+    "Éducation"
+  ],
+  "ensc-kenitra": [
+    "Ingénierie",
+    "Sciences"
+  ],
+  "ensiasd-taroudant": [
+    "Informatique & Digital",
+    "Ingénierie"
+  ],
+  "era-marrakech": [
+    "Défense & Sécurité"
+  ],
+  "ern-casablanca": [
+    "Défense & Sécurité"
+  ],
+  "erpplm-rabat": [
+    "Défense & Sécurité",
+    "Médecine & Santé"
+  ],
+  "erssm-rabat": [
+    "Défense & Sécurité",
+    "Médecine & Santé"
+  ],
+  "esav-marrakech": [
+    "Arts & Design",
+    "Communication & Médias"
+  ],
+  "esef-agadir-agadir": [
+    "Éducation"
+  ],
+  "esef-berrechid-berrechid": [
+    "Éducation"
+  ],
+  "esef-el-jadida-el-jadida": [
+    "Éducation"
+  ],
+  "esef-kenitra-kenitra": [
+    "Éducation"
+  ],
+  "esef-oujda-oujda": [
+    "Éducation"
+  ],
+  "esp-casablanca": [
+    "Lettres & Sciences humaines"
+  ],
+  "esrft-tanger": [
+    "Lettres & Sciences humaines"
+  ],
+  "esss-casablanca": [
+    "Médecine & Santé"
+  ],
+  "estem-casablanca": [
+    "Ingénierie",
+    "Informatique & Digital",
+    "Commerce & Management"
+  ],
+  "faculte-de-la-langue-arabe-marrakech": [
+    "Lettres & Sciences humaines"
+  ],
+  "faculte-des-sciences-appliquees-ait-melloul": [
+    "Sciences"
+  ],
+  "feg-beni-mellal-beni-mellal": [
+    "Économie & Statistique",
+    "Commerce & Management"
+  ],
+  "feg-guelmim-guelmim": [
+    "Économie & Statistique",
+    "Commerce & Management"
+  ],
+  "feg-kenitra-kenitra": [
+    "Économie & Statistique",
+    "Commerce & Management"
+  ],
+  "feg-settat-settat": [
+    "Économie & Statistique",
+    "Commerce & Management"
+  ],
+  "flash-ait-melloul-ait-melloul": [
+    "Lettres & Sciences humaines",
+    "Arts & Design"
+  ],
+  "flash-settat-settat": [
+    "Lettres & Sciences humaines",
+    "Arts & Design"
+  ],
+  "flsh-agadir-agadir": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-ben-m-sick-casablanca": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-beni-mellal-beni-mellal": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-dhar-el-mahraz-fes": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-el-jadida-el-jadida": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-kenitra-kenitra": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-marrakech-marrakech": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-meknes-meknes": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-mohammedia-mohammedia": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-oujda-oujda": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-rabat-rabat": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-sais-fes": [
+    "Lettres & Sciences humaines"
+  ],
+  "flsh-tetouan-tetouan": [
+    "Lettres & Sciences humaines"
+  ],
+  "fs-agadir-agadir": [
+    "Sciences"
+  ],
+  "fs-beni-mellal-beni-mellal": [
+    "Sciences"
+  ],
+  "fs-casablanca-casablanca": [
+    "Sciences"
+  ],
+  "faculte-des-sciences-ben-m-sick-casablanca-casablanca": [
+    "Sciences"
+  ],
+  "fs-el-jadida-el-jadida": [
+    "Sciences"
+  ],
+  "fs-fes-fes": [
+    "Sciences"
+  ],
+  "fs-kenitra-kenitra": [
+    "Sciences"
+  ],
+  "fs-marrakech-marrakech": [
+    "Sciences"
+  ],
+  "fs-meknes-meknes": [
+    "Sciences"
+  ],
+  "fs-oujda-oujda": [
+    "Sciences"
+  ],
+  "fs-rabat-rabat": [
+    "Sciences"
+  ],
+  "faculte-des-sciences-de-l-education-rabat-rabat": [
+    "Éducation"
+  ],
+  "fs-tetouan-tetouan": [
+    "Sciences"
+  ],
+  "fsjes-fes": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-marrakech": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-oujda": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-tetouan": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-el-jadida": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-settat": [
+    "Droit"
+  ],
+  "fsjes-meknes": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-kenitra": [
+    "Droit"
+  ],
+  "fsjes-agadir": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-agdal-rabat": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-ain-chock-casablanca": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-ain-sebaa-casablanca": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-el-kelaa-des-sraghna-el-kelaa-des-sraghna": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-sale-sale": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-souissi-rabat": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fsjes-tanger-tanger": [
+    "Droit",
+    "Économie & Statistique"
+  ],
+  "fst-beni-mellal-beni-mellal": [
+    "Sciences",
+    "Ingénierie"
+  ],
+  "fst-errachidia-errachidia": [
+    "Sciences",
+    "Ingénierie"
+  ],
+  "fst-fes-fes": [
+    "Sciences",
+    "Ingénierie"
+  ],
+  "fst-marrakech-marrakech": [
+    "Sciences",
+    "Ingénierie"
+  ],
+  "fst-mohammedia-mohammedia": [
+    "Sciences",
+    "Ingénierie"
+  ],
+  "fst-settat-settat": [
+    "Sciences",
+    "Ingénierie"
+  ],
+  "fst-tanger-tanger": [
+    "Sciences",
+    "Ingénierie"
+  ],
+  "fst-al-hoceima-al-hoceima": [
+    "Sciences",
+    "Ingénierie"
+  ],
+  "ifmbtp-fes-fes": [
+    "Ingénierie"
+  ],
+  "ifmeree-ouarzazate-ouarzazate": [
+    "Ingénierie"
+  ],
+  "ifmeree-oujda-oujda": [
+    "Ingénierie"
+  ],
+  "ifmeree-tanger-tanger": [
+    "Ingénierie"
+  ],
+  "iheps-agadir": [
+    "Médecine & Santé"
+  ],
+  "im6lec-rabat": [
+    "Lettres & Sciences humaines"
+  ],
+  "inba-tetouan": [
+    "Arts & Design"
+  ],
+  "insap-rabat": [
+    "Lettres & Sciences humaines"
+  ],
+  "isadac-rabat": [
+    "Arts & Design"
+  ],
+  "isic-rabat": [
+    "Communication & Médias"
+  ],
+  "isitt-tanger": [
+    "Tourisme & Hôtellerie"
+  ],
+  "ismac-rabat": [
+    "Communication & Médias",
+    "Arts & Design"
+  ],
+  "iss-settat": [
+    "Sport"
+  ],
+  "iss-fes": [
+    "Sport"
+  ],
+  "mundiapolis-casablanca": [
+    "Ingénierie",
+    "Médecine & Santé",
+    "Commerce & Management",
+    "Droit"
+  ],
+  "sup-rh-casablanca": [
+    "Commerce & Management"
+  ],
+  "supemir-casablanca": [
+    "Informatique & Digital"
+  ],
+  "supmti-rabat": [
+    "Informatique & Digital",
+    "Commerce & Management"
+  ],
+  "um6p-ben-guerir": [
+    "Ingénierie",
+    "Commerce & Management",
+    "Architecture",
+    "Sciences"
+  ],
+  "um6p-ist-i-ben-guerir": [
+    "Sciences"
+  ],
+  "um6p-sap-d-ben-guerir": [
+    "Architecture",
+    "Arts & Design"
+  ],
+  "um6ss-sips-casablanca": [
+    "Médecine & Santé"
+  ],
+  "universiapolis-agadir": [
+    "Ingénierie",
+    "Commerce & Management",
+    "Droit"
+  ]
+}

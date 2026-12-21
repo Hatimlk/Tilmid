@@ -118,7 +118,7 @@ export const AdminLayout: React.FC = () => {
   const { isAdmin, loading } = useAuth();
 
   if (loading) return null;
-  if (!isAdmin) return <Navigate to="/login" replace />;
+  if (!isAdmin) return <Navigate to="/login" state={{schoolReturn:window.location.pathname+window.location.search}} replace />;
 
   return (
     <AdminDataProvider>

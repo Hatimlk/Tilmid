@@ -1,19 +1,21 @@
+import { useDirectory } from '../hooks/useDirectory';
 import { ReactNode, useState, useEffect } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import SEO from '../components/SEO';
-import { buildInstitution, INSTITUTIONS, Institution, getInstitutionBySlug } from '../constants/institutions';
+import { buildInstitution, Institution } from '../constants/institutions';
 import { BACS, Bac } from '../constants/schoolInfo';
 import { Shell, Mark, Modal, base, route, useCopy, useLists, whatsapp, types } from './Directory';
 
 export function InstitutionDetail() {
   const { slug, institutionSlug } = useParams();
+  const items = useDirectory();
   const parent = slug
-    ? INSTITUTIONS.find((i) => i.campuses.some((c) => c.slug === slug))
-    : getInstitutionBySlug(institutionSlug);
+    ? items.find((i) => i.campuses.some((c) => c.slug === slug))
+    : items.find((i) => i.slug === institutionSlug);
   if (!parent) return <Navigate to={base} replace />;
   const campus = parent.campuses.find((c) => c.slug === slug);
   const s = campus ? buildInstitution(parent.id, campus.name, campus.acronym, [campus], false) : parent;
-  return <Detail key={s.slug} s={s} parent={parent} />;
+  return <Detail items={items} key={s.slug} s={s} parent={parent} />;
 }
 function Reminder({ s }: { s: Institution }) {
   const { l, name } = useCopy();
@@ -68,9 +70,9 @@ function Reminder({ s }: { s: Institution }) {
     </form>
   );
 }
-function Detail({ s, parent }: { s: Institution; parent: Institution }) {
+function Detail({ s, parent, items }: { s: Institution; parent: Institution; items: Institution[] }) {
   const { l, lang, rtl, name, admission, duration, fees, cities, years, unit } = useCopy();
-  const { favorite, compare, bar } = useLists();
+  const { favorite, compare, bar } = useLists(items);
   const location = useLocation();
   const [bac, choose] = useState<Bac>();
   const [show, set] = useState(false);
@@ -138,7 +140,7 @@ function Detail({ s, parent }: { s: Institution; parent: Institution }) {
         ) : (
           <strong>{admission(s)}</strong>
         )}
-        {a?.opens && (
+        {a?.opens && !expired && (
           <p>
             {l('Ouverture le ', 'بداية التسجيل في ')}
             {date(a.opens)}
@@ -185,7 +187,9 @@ function Detail({ s, parent }: { s: Institution; parent: Institution }) {
         </p>
       </>,
     );
-  const campusLabel = cutoffs.length ? l('Seuils et campus', 'العتبات والفروع') : l('Campus');
+  const campusLabel = cutoffs.length
+    ? l('Seuils de présélection par campus', 'عتبات الانتقاء الأولي حسب الفرع')
+    : l('Campus');
   add(
     'campus',
     cutoffs.length ? l('Seuils') : l('Campus'),
@@ -198,7 +202,7 @@ function Detail({ s, parent }: { s: Institution; parent: Institution }) {
             {!!cutoffs.length && (
               <>
                 <th>{l('Seuil', 'العتبة')}</th>
-                <th>{l('Source', 'المصدر')}</th>
+                <th>{l('Nature', 'النوع')}</th>
               </>
             )}
             <th>{l('Carte', 'الخريطة')}</th>
@@ -222,7 +226,11 @@ function Detail({ s, parent }: { s: Institution; parent: Institution }) {
                     <td>
                       {rows.map((t) => (
                         <div key={t.year}>
-                          {t.status === 'officiel' ? l('Officiel', 'رسمي') : l('Estimation', 'تقدير')}
+                          {t.status === 'preselection'
+                            ? l('Présélection', 'انتقاء أولي')
+                            : t.status === 'officiel'
+                              ? l('Officiel', 'رسمي')
+                              : l('Estimation', 'تقدير')}
                         </div>
                       ))}
                     </td>
@@ -300,7 +308,8 @@ function Detail({ s, parent }: { s: Institution; parent: Institution }) {
   const score = (i: Institution) =>
     Number(s.fields.some((f) => i.fields.includes(f))) * 2 +
     Number(s.cities.some((v) => i.cities.includes(v)));
-  const similar = INSTITUTIONS.filter((i) => i.id !== parent.id && score(i))
+  const similar = items
+    .filter((i) => i.id !== parent.id && score(i))
     .sort((a, b) => score(b) - score(a))
     .slice(0, 3);
   const url = 'https://tilmide.ma' + location.pathname;

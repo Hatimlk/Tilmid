@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useDirectory } from '../hooks/useDirectory';
+import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import SEO from '../components/SEO';
-import { INSTITUTIONS, INSTITUTION_CITIES, Institution } from '../constants/institutions';
+import { INSTITUTION_CITIES, Institution } from '../constants/institutions';
 import { DEGREES, FIELDS, TYPES, toSlug, degreeGroups } from '../constants/schools';
 import { BACS, citiesAr } from '../constants/schoolInfo';
 import { Mark, Modal, Shell, route, whatsapp, useCopy, useLists, types, modes } from './Directory';
@@ -36,47 +37,49 @@ const titles: Record<Key, string> = {
 };
 const keys = Object.keys(options) as Key[];
 const slug = (v: string) => (v === 'Semi-public' ? 'semi_public' : toSlug(v));
-const indexed = INSTITUTIONS.map((s) => ({
-  s,
-  rows: s.campuses.map((c) => {
-    const info = s.isNetwork ? s : c;
-    const free = info.isFree ?? c.isFree,
-      years = info.durationMin ?? c.durationMin;
-    const mode = info.admissionMode ?? c.admissionMode;
-    const facets: Record<Key, readonly string[]> = {
-      type: [types[c.type]],
-      field: c.fields,
-      degree: degreeGroups(c.degree),
-      city: [c.city],
-      bac: s.acceptedBacs ?? c.acceptedBacs ?? c.bacGroups ?? [],
-      admission: mode ? [modes[mode]] : c.admissionMethods.includes('Sélection') ? ['Sélection'] : [],
-      fees: free == null ? [] : [free ? 'Gratuit' : 'Payant'],
-      duration: years ? [years <= 2 ? '2 ans' : years <= 5 ? '3 à 5 ans' : '6 ans et plus'] : [],
-    };
-    return {
-      facets,
-      text: normalize(
-        [
-          s.name,
-          s.nameAr,
-          s.acronym,
-          c.name,
-          c.nameAr,
-          c.acronym,
-          c.city,
-          citiesAr[c.city],
-          c.domain,
-          c.degree,
-          c.bacProfiles,
-          ...c.fields,
-        ].join(' '),
-      ),
-    };
-  }),
-}));
+const makeIndex = (items: Institution[]) =>
+  items.map((s) => ({
+    s,
+    rows: s.campuses.map((c) => {
+      const free = c.isFree,
+        years = c.durationMin;
+      const mode = c.admissionMode;
+      const facets: Record<Key, readonly string[]> = {
+        type: [types[c.type]],
+        field: c.fields,
+        degree: degreeGroups(c.degree),
+        city: [c.city],
+        bac: c.acceptedBacs ?? s.acceptedBacs ?? c.bacGroups ?? [],
+        admission: mode ? [modes[mode]] : c.admissionMethods.includes('Sélection') ? ['Sélection'] : [],
+        fees: free == null ? [] : [free ? 'Gratuit' : 'Payant'],
+        duration: years ? [years <= 2 ? '2 ans' : years <= 5 ? '3 à 5 ans' : '6 ans et plus'] : [],
+      };
+      return {
+        facets,
+        text: normalize(
+          [
+            s.name,
+            s.nameAr,
+            s.acronym,
+            c.name,
+            c.nameAr,
+            c.acronym,
+            c.city,
+            citiesAr[c.city],
+            c.domain,
+            c.degree,
+            c.bacProfiles,
+            ...c.fields,
+          ].join(' '),
+        ),
+      };
+    }),
+  }));
 export function HigherSchools() {
   const { l, rtl, name, fees, unit, duration, admission } = useCopy();
-  const { favorite, compare, bar } = useLists();
+  const items = useDirectory();
+  const indexed = useMemo(() => makeIndex(items), [items]);
+  const { favorite, compare, bar } = useLists(items);
   const [params, set] = useSearchParams();
   const [panel, open] = useState<'filters' | 'sort'>();
   const [expanded, expand] = useState<string[]>([]);

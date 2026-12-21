@@ -1017,3 +1017,9 @@
 .schools .mobile.tools .secondary {
   display: flex;
 }
+
+@media (min-width: 801px) {
+  .schools.profile .mobile.tools {
+    display: none;
+  }
+}
