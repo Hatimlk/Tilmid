@@ -96,7 +96,7 @@ if (process.argv.includes('--html')) {
         description,
         url: canonical,
         type: 'website',
-        image: new URL(item.coverUrl || '/og-image.jpg', canonical).href,
+        image: new URL('/og-image.jpg', canonical).href,
       }).map(([key, value]) => '<meta data-rh="true" property="og:' + key + '" content="' + value + '">'),
     ].join('\n');
     const html = template

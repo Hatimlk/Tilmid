@@ -300,6 +300,14 @@ export function HigherSchools() {
                         {s.nameAr}
                       </p>
                     )}
+                    {s.fields.length > 0 && (
+                      <div className="fieldLine">
+                        {s.fields
+                          .slice(0, 2)
+                          .map((v) => l(v))
+                          .join(' · ')}
+                      </div>
+                    )}
                   </div>
                   <dl>
                     {facts.map(

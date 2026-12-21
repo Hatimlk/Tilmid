@@ -1,10 +1,23 @@
+import {
+  BookOpen,
+  MapPin,
+  GraduationCap,
+  Route,
+  Lightbulb,
+  Wallet,
+  Briefcase,
+  MessagesSquare,
+  ArrowUpRight,
+  CheckCircle2,
+} from 'lucide-react';
+import { schoolGuide } from '../constants/schoolGuides';
 import { useDirectory } from '../hooks/useDirectory';
 import { ReactNode, useState, useEffect } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import SEO from '../components/SEO';
 import { buildInstitution, Institution } from '../constants/institutions';
 import { BACS, Bac } from '../constants/schoolInfo';
-import { Shell, Mark, Modal, base, route, useCopy, useLists, whatsapp, types } from './Directory';
+import { Shell, Mark, base, route, useCopy, useLists, types } from './Directory';
 
 export function InstitutionDetail() {
   const { slug, institutionSlug } = useParams();
@@ -17,65 +30,21 @@ export function InstitutionDetail() {
   const s = campus ? buildInstitution(parent.id, campus.name, campus.acronym, [campus], false) : parent;
   return <Detail items={items} key={s.slug} s={s} parent={parent} />;
 }
-function Reminder({ s, year }: { s: Institution; year?: number }) {
-  const { l, name } = useCopy();
-  const [phone, set] = useState('');
-  return (
-    <form
-      className="reminder"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const msg =
-          l('Je souhaite être prévenu des inscriptions pour ', 'أرغب في تلقي تنبيه عند فتح التسجيل في ') +
-          name(s) +
-          l('. J’accepte d’être contacté sur WhatsApp au ', '. أوافق على التواصل معي عبر واتساب على الرقم ') +
-          phone;
-        window.open(whatsapp + '?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
-      }}
-    >
-      <h2>
-        {s.admissionMode === 'concours'
-          ? l('Ne rate pas le concours', 'لا تفوّت المباراة') + (year ? ' ' + year : '')
-          : l('Ouverture des inscriptions', 'فتح التسجيل')}
-      </h2>
-      <p>
-        {l('Envoie ta demande sur WhatsApp pour recevoir une alerte.', 'أرسل طلبك عبر واتساب لتلقي تنبيه.')}
-      </p>
-      <label>
-        {l('Ton numéro WhatsApp', 'رقم واتساب')}
-        <input
-          required
-          autoComplete="tel"
-          dir="ltr"
-          type="tel"
-          value={phone}
-          onChange={(e) => set(e.target.value)}
-          pattern="(0|\+212)\s*[67](\s*[0-9]){8}"
-          placeholder="06 00 00 00 00"
-          title={l('Numéro marocain commençant par 06, 07 ou +212', 'رقم مغربي يبدأ بـ 06 أو 07 أو ‎+212')}
-        />
-      </label>
-      <label className="consent">
-        <input type="checkbox" required />
-        {l(
-          'J’accepte que Tilmid me contacte sur WhatsApp pour cette alerte.',
-          'أوافق على أن تتواصل معي تلميذ عبر واتساب لهذا التنبيه.',
-        )}
-      </label>
-      <Link to="/privacy-policy" target="_blank">
-        {l('Politique de confidentialité', 'سياسة الخصوصية')}
-      </Link>
-      <button className="btn">{l('Me prévenir', 'نبّهني')}</button>
-      <a href={whatsapp}>{l('Parler à un conseiller', 'تحدث مع مستشار')}</a>
-    </form>
-  );
-}
 function Detail({ s, parent, items }: { s: Institution; parent: Institution; items: Institution[] }) {
   const { l, lang, rtl, name, admission, duration, fees, cities, years, unit } = useCopy();
   const { favorite, compare, bar } = useLists(items);
   const location = useLocation();
   const [bac, choose] = useState<Bac>();
-  const [show, set] = useState(false);
+  const guide = schoolGuide(s, parent, rtl);
+  const icons: Record<string, typeof BookOpen> = {
+    formation: BookOpen,
+    admission: Route,
+    bacs: GraduationCap,
+    campus: MapPin,
+    fees: Wallet,
+    jobs: Briefcase,
+    faq: MessagesSquare,
+  };
   const [active, activate] = useState('');
   useEffect(() => {
     const els = [...document.querySelectorAll<HTMLElement>('.content section')];
@@ -109,18 +78,15 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
   const a = s.admission;
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca' }).format(new Date());
   const expired = a?.deadline && a.deadline < today;
-  const next = a && Math.max(a.year + 1, Number(today.slice(0, 4)));
   const contest = s.admissionMode === 'concours';
-  const event = contest ? l('Concours', 'مباراة') : l('Inscriptions', 'التسجيل');
   const groups = s.acceptedBacs ?? s.bacGroups ?? [];
-  const cutoffs = s.thresholds || [];
   const sections: { id: string; label: string; heading: string; body: ReactNode }[] = [];
   function add(id: string, label: string, heading: string, body: ReactNode) {
     sections.push({ id, label, heading, body });
   }
   const labels: Record<string, string> = {
-    bacs: l('Bacs acceptés', 'البكالوريا المقبولة'),
-    campus: cutoffs.length ? l('Seuils et campus', 'العتبات والفروع') : l('Campus'),
+    bacs: s.acceptedBacs ? l('Bacs acceptés', 'البكالوريا المقبولة') : l('Profils de bac', 'شعب البكالوريا'),
+    campus: l('Campus'),
     fees: money ? l('Frais et bourses', 'الرسوم والمنح') : l('Bourses', 'المنح'),
   };
   const bacName = (v: Bac) =>
@@ -139,30 +105,39 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
     l('Présélection', 'الانتقاء الأولي'),
     l('Concours', 'المباراة'),
   ];
-  if (a || admission(s))
+  const selective =
+    contest ||
+    s.admissionMode === 'dossier' ||
+    admission(s) === l('Sélection', 'انتقاء') ||
+    !!s.thresholds?.length;
+  if (a || admission(s) || selective)
     add(
       'admission',
       l('Admission'),
-      l('Admission'),
+      l('Comment candidater ?', 'كيف تترشح؟'),
       <>
-        {a?.deadline ? (
+        {a?.deadline && !expired && (
           <div className="notice">
             <h3>
-              {expired
-                ? event + ' ' + next + l(' · dates pas encore annoncées', ' · لم تعلن المواعيد بعد')
-                : event + ' ' + a.year}
-            </h3>
-            <p>
-              {expired
-                ? l('La dernière échéance connue était le ', 'آخر أجل معروف هو ')
-                : l('Clôture le ', 'آخر أجل هو ')}
+              {l('Clôture le ', 'آخر أجل هو ')}
               {date(a.deadline)}
-            </p>
+            </h3>
           </div>
-        ) : (
-          <strong>{admission(s)}</strong>
         )}
-        {a?.opens && !expired && (
+        {!a?.steps?.length && (
+          <p>
+            {s.admissionMode === 'acces_ouvert'
+              ? l(
+                  'Avant la préinscription, vérifie la zone géographique desservie par la faculté et les pièces demandées pour ton bac.',
+                  'قبل التسجيل الأولي، تحقق من التوزيع الجغرافي للكلية والوثائق المطلوبة حسب البكالوريا.',
+                )
+              : l(
+                  'Vérifie les conditions de la filière, prépare tes relevés de notes et conserve la confirmation de dépôt de ton dossier.',
+                  'تحقق من شروط الشعبة وجهز كشوف النقط واحتفظ بوصل إيداع الملف.',
+                )}
+          </p>
+        )}
+        {a?.opens && a.opens >= today && !expired && (
           <p>
             {l('Ouverture le ', 'بداية التسجيل في ')}
             {date(a.opens)}
@@ -172,6 +147,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
           <ol className="steps">
             {a.steps.map((v, j) => (
               <li key={j}>
+                <b aria-hidden="true">0{j + 1}</b>
                 <strong>
                   {j === 0 ? phases[0] : j === a.steps!.length - 1 && contest ? phases[2] : phases[1]}
                 </strong>
@@ -180,13 +156,23 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
             ))}
           </ol>
         ) : null}
+        {selective && (
+          <p className="variation">
+            {l(
+              'Les seuils de présélection changent chaque année selon les candidatures et les places disponibles. Ils peuvent aussi varier d’un campus à l’autre.',
+              'تتغير عتبات الانتقاء الأولي كل سنة حسب عدد الترشيحات والمقاعد المتاحة، وقد تختلف من مؤسسة إلى أخرى.',
+            )}
+          </p>
+        )}
       </>,
     );
   if (groups.length)
     add(
       'bacs',
       l('Bacs'),
-      l('Ton bac est-il accepté ?', 'هل تقبل بكالوريتك؟'),
+      s.acceptedBacs
+        ? l('Ton bac est-il accepté ?', 'هل تقبل بكالوريتك؟')
+        : l('Quels profils de bac ?', 'ما شعب البكالوريا المناسبة؟'),
       <>
         <div className="chips">
           {BACS.map((v) => (
@@ -197,7 +183,7 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
         </div>
         <p role="status" className={'answer ' + (bac && groups.includes(bac) ? 'accepted' : '')}>
           {!bac
-            ? l('Profils indiqués · ', 'الشعب المذكورة · ') + groups.map((v) => l(v)).join(join)
+            ? l('Choisis ton bac pour vérifier ton profil.', 'اختر شعبة البكالوريا للتحقق من ملفك.')
             : s.acceptedBacs
               ? groups.includes(bac)
                 ? bac === 'Bac professionnel'
@@ -220,106 +206,78 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
                     'شعبتك تناسب الفئة المذكورة. راجع شروط إعلان هذه السنة.',
                   )
                 : l(
-                    'La source ne confirme pas cette série. Consulte l’avis avant de candidater.',
-                    'المصدر لا يؤكد قبول هذه الشعبة. راجع الإعلان قبل الترشح.',
+                    'Vérifie auprès de l’établissement si ta série est admise pour cette filière.',
+                    'تأكد من المؤسسة أن شعبتك مقبولة في هذا المسار.',
                   )}
         </p>
       </>,
     );
-  const campusLabel = cutoffs.length
-    ? l('Seuils de présélection par campus', 'عتبات الانتقاء الأولي حسب الفرع')
-    : l('Campus');
   add(
     'campus',
-    cutoffs.length ? l('Seuils') : l('Campus'),
-    campusLabel,
-    <div className="tableBox">
-      <table>
-        <thead>
-          <tr>
-            <th>{l('Ville')}</th>
-            {!!cutoffs.length && (
-              <>
-                <th>{l('Seuil', 'العتبة')}</th>
-                <th>{l('Source', 'المصدر')}</th>
-              </>
+    l('Campus'),
+    s.isNetwork ? l('Où étudier ?', 'أين تدرس؟') : l('Localisation', 'الموقع'),
+    <>
+      <div className="locations">
+        {s.campuses.map((c) => (
+          <div key={c.slug}>
+            {s.isNetwork ? (
+              <Link to={base + '/' + c.slug}>
+                <strong>{l(c.city)}</strong>
+              </Link>
+            ) : (
+              <strong>{l(c.city)}</strong>
             )}
-            <th>{l('Campus', 'الفرع')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {s.campuses.map((c) => {
-            const rows = cutoffs.filter((t) => t.campus === c.slug || t.campus === c.city);
-            return (
-              <tr key={c.slug}>
-                <td>{s.isNetwork ? <Link to={base + '/' + c.slug}>{l(c.city)}</Link> : l(c.city)}</td>
-                {!!cutoffs.length && (
-                  <>
-                    <td>
-                      {rows.map((t) => (
-                        <div key={t.year}>
-                          {t.score.toLocaleString(rtl ? 'ar-MA' : 'fr-FR', { minimumFractionDigits: 2 })} / 20
-                        </div>
-                      ))}
-                    </td>
-                    <td>
-                      {rows.map((t) => (
-                        <div key={t.year}>
-                          {t.status === 'preselection' ? (
-                            <a
-                              href={
-                                s.sources.find(
-                                  (x) =>
-                                    x.label.includes(String(t.year)) && /Seuil|Présélection/.test(x.label),
-                                )?.url
-                              }
-                            >
-                              {architecture ? '9rayti' : 'Le Matin'} · {t.year}
-                            </a>
-                          ) : t.status === 'officiel' ? (
-                            l('Officiel', 'رسمي')
-                          ) : (
-                            l('Estimation', 'تقدير')
-                          )}
-                        </div>
-                      ))}
-                    </td>
-                  </>
-                )}
-                <td>
-                  <a
-                    href={
-                      'https://www.google.com/maps/search/?api=1&query=' +
-                      encodeURIComponent(c.name + ' ' + c.city + ' Maroc')
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {l('Voir la carte', 'الخريطة')}
-                  </a>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>,
+            <a
+              href={
+                'https://www.google.com/maps/search/?api=1&query=' +
+                encodeURIComponent(c.name + ' ' + c.city + ' Maroc')
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
+              {l('Voir la carte', 'الخريطة')}
+              <ArrowUpRight size={16} />
+            </a>
+          </div>
+        ))}
+      </div>
+      {parent.isNetwork && parent !== s && (
+        <Link className="networkLink" to={route(parent)}>
+          {l('Voir tous les campus', 'جميع الفروع')}
+        </Link>
+      )}
+    </>,
   );
   if (s.fields.length || degrees || s.programs?.length)
     add(
       'formation',
       l('Formation'),
-      l('Formation'),
+      l('Que vas-tu étudier ?', 'ماذا ستدرس؟'),
       <>
-        <p>
-          {architecture
-            ? l(
-                'Le cycle d’architecture dure douze semestres. Les ateliers de projet associent dessin, conception des bâtiments, techniques de construction et étude de la ville.',
-                'يمتد تكوين المهندس المعماري على اثني عشر فصلاً. تجمع ورشات المشروع بين الرسم وتصميم المباني وتقنيات البناء ودراسة المدينة.',
-              )
-            : s.fields.map((v) => l(v)).join(join)}
-        </p>
-        {degrees && !s.programs?.length && <h3>{degrees}</h3>}
+        <div className="overview">
+          <div>
+            {guide.intro && <p>{guide.intro}</p>}
+            <div className="subjects">
+              {s.fields.map((v) => (
+                <span key={v}>{l(v)}</span>
+              ))}
+            </div>
+          </div>
+          {guide.exercise && (
+            <div className="exercise">
+              <strong>
+                <Lightbulb size={19} />
+                {l('À toi d’essayer', 'جرّب بنفسك')}
+              </strong>
+              <p>{guide.exercise}</p>
+            </div>
+          )}
+        </div>
+        {degrees && !s.programs?.length && (
+          <div className="program">
+            <strong>{degrees}</strong>
+          </div>
+        )}
         {s.programs?.map((p, j) => (
           <div key={j} className="program">
             <strong>{p.name[lang]}</strong>
@@ -434,10 +392,11 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
       : []),
   ];
   const desc = [title, type, cities(s), admission(s), degrees].filter(Boolean).join(' · ');
-  const alert = contest ? l('Me prévenir du concours', 'نبّهني للمباراة') : l('Me prévenir', 'نبّهني');
+  const order = ['formation', 'admission', 'bacs', 'campus', 'fees', 'jobs', 'faq'];
+  sections.sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
   return (
     <Shell detail>
-      <SEO title={title} description={desc} image={s.coverUrl} jsonLd={schema} />
+      <SEO title={title} description={desc} jsonLd={schema} />
       <div className="mast">
         <div className="wrap">
           <div>
@@ -450,19 +409,21 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
             <div className="identity">
               <Mark s={s} />
               <div>
+                <span className="schoolType">
+                  <CheckCircle2 size={15} />
+                  {type}
+                  {s.isNetwork ? ' · ' + s.cities.length + l(' villes', ' مدن') : ' · ' + cities(s)}
+                </span>
                 <h1>{title}</h1>
                 {!rtl && s.nameAr && (
                   <p lang="ar" dir="rtl">
                     {s.nameAr}
                   </p>
                 )}
-                <p className="desktop">
-                  {rtl ? type : 'Établissement ' + type.toLowerCase()}. {cities(s)}.
-                </p>
               </div>
             </div>
             <div className="actions desktop">
-              {sections[0].id === 'admission' && (
+              {sections.some((x) => x.id === 'admission') && (
                 <a className="btn" href="#admission">
                   {l('Comment candidater', 'كيفية الترشح')}
                 </a>
@@ -471,25 +432,6 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
               {compare(parent)}
             </div>
           </div>
-          {s.coverUrl && (
-            <figure className="cover desktop">
-              <img
-                src={s.coverUrl}
-                alt={
-                  architecture
-                    ? l('Entrée de l’ENA de Rabat', 'مدخل المدرسة الوطنية للهندسة المعمارية بالرباط')
-                    : title
-                }
-              />
-              {architecture && (
-                <figcaption>
-                  <a href="https://lematin.ma/express/2020/acces-aux-etablissements-formation-ministere-lamenagement-territoire-opte-selection-nationale/340113.html">
-                    {l('Campus de Rabat', 'فرع الرباط')} · Le Matin
-                  </a>
-                </figcaption>
-              )}
-            </figure>
-          )}
         </div>
       </div>
       <div className="facts">
@@ -516,7 +458,13 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
         <div className="content">
           {sections.map((x) => (
             <section key={x.id} id={x.id}>
-              <h2>{x.heading}</h2>
+              <h2>
+                {(() => {
+                  const Icon = icons[x.id];
+                  return <Icon aria-hidden="true" size={22} />;
+                })()}
+                {x.heading}
+              </h2>
               {x.body}
             </section>
           ))}
@@ -525,50 +473,6 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
             {compare(parent)}
           </div>
         </div>
-        <aside>
-          <div className="desktop">
-            <Reminder s={s} year={expired ? next : a?.year} />
-          </div>
-          <div className="sources">
-            <h3>{l('Sources', 'المصادر')}</h3>
-            {architecture && s.isNetwork && (
-              <a href="https://ena.enarabat.ac.ma/">
-                {l('Site officiel de l’ENA de Rabat', 'الموقع الرسمي لمدرسة الرباط')}
-              </a>
-            )}
-            {s.officialWebsite && (
-              <a href={s.officialWebsite}>{l('Site officiel de l’école', 'الموقع الرسمي للمؤسسة')}</a>
-            )}
-            {a?.noticeUrl && <a href={a.noticeUrl}>{l('Avis de concours', 'إعلان المباراة')}</a>}
-            <details>
-              <summary>
-                {l('Autres références', 'مراجع أخرى')} ({s.sources.length})
-              </summary>
-              {s.sources.map((source) => (
-                <a key={source.url} href={source.url}>
-                  {rtl ? new URL(source.url).hostname : source.label}
-                </a>
-              ))}
-            </details>
-            {s.verifiedAt && (
-              <p>
-                {l('Vérifié par Tilmid le ', 'تحققت تلميذ من المعلومات بتاريخ ')}
-                {date(s.verifiedAt)}
-              </p>
-            )}
-            {parent.isNetwork && parent !== s && (
-              <Link to={route(parent)}>{l('Tous les campus', 'جميع الفروع')}</Link>
-            )}
-            <a
-              href={
-                'mailto:contact@tilmide.ma?subject=' +
-                encodeURIComponent(l('Correction · ', 'تصحيح · ') + title)
-              }
-            >
-              {l('Signaler une erreur', 'الإبلاغ عن خطأ')}
-            </a>
-          </div>
-        </aside>
       </div>
       {!!similar.length && (
         <section className="similar">
@@ -588,19 +492,6 @@ function Detail({ s, parent, items }: { s: Institution; parent: Institution; ite
             </div>
           </div>
         </section>
-      )}
-      <div className="mobile dock">
-        <button className="btn" onClick={() => set(true)}>
-          {alert}
-        </button>
-        <a className="btn green" href={whatsapp}>
-          {l('WhatsApp', 'واتساب')}
-        </a>
-      </div>
-      {show && (
-        <Modal title={alert} close={() => set(false)}>
-          <Reminder s={s} year={expired ? next : a?.year} />
-        </Modal>
       )}
       {bar}
     </Shell>

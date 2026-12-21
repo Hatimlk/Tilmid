@@ -122,8 +122,8 @@ export function presentSchool(s: Institution): Institution {
   } else if (s.thresholds?.length) {
     faq.push(
       question(
-        'Le seuil garantit-il une place ?',
-        'هل تضمن العتبة مقعداً؟',
+        'La présélection garantit-elle une place ?',
+        'هل يضمن الانتقاء الأولي مقعداً؟',
         pair(
           'Non. La présélection permet de passer le concours. L’admission dépend ensuite du classement et des places ouvertes.',
           'لا. يسمح الانتقاء الأولي باجتياز المباراة، ثم يتوقف القبول على الترتيب والمقاعد المتاحة.',

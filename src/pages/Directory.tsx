@@ -173,7 +173,7 @@ export function Mark({ s }: { s: School }) {
     : raw;
   return (
     <span className="mark" dir="auto">
-      {s.logoUrl ? (
+      {s.logoUrl && !['/schools/ena-logo.png', '/schools/ENAA_color_60px.png'].includes(s.logoUrl) ? (
         <img alt="" src={s.logoUrl} />
       ) : (
         <b style={{ fontSize: code.length > 8 ? 12 : code.length > 5 ? 14 : 16 }}>{code}</b>
