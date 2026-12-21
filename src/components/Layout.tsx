@@ -56,6 +56,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { id: 'testimonials', label: 'قصص النجاح', icon: Star }
   ];
 
+  if (location.pathname.startsWith("/higher-schools")) return <>{children}</>;
+
   return (
     <div className="min-h-screen flex flex-col bg-white overflow-x-hidden">
       {!isAdminRoute && !isLoginRoute && <Navbar />}

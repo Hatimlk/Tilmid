@@ -12,6 +12,11 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+  # Serve the directory even though generated profile files share its path.
+  RewriteRule ^higher-schools/?$ /index.html [L]
+  RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+  RewriteRule ^(higher-schools/(?:institution/)?[a-z0-9-]+)/?$ $1.html [L]
+
   RewriteRule ^index\.html$ - [L]
 
   # Block access to specific WordPress paths with a 404

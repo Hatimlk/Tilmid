@@ -1,22 +1,43 @@
+import { Info, arabicName, groupBacs, supplements } from './schoolInfo';
 import schoolsDataset from '../data/ecoles_superieures_maroc_2026_complet.json';
 
-/**
- * Static directory of well-known Moroccan higher-education institutions.
- *
- * Scope discipline: every field below is either publicly well-known
- * (name, city, public/private status, broad field of study, general
- * admission route) or intentionally omitted. We do NOT include tuition
- * amounts, deadlines, rankings, acceptance rates or program-level detail —
- * those vary by year and by program and would require live verification
- * we don't have. Missing fields render as "Information non disponible"
- * wherever they're shown, rather than being guessed.
- */
+export const toSlug = (s: string | null | undefined) =>
+  String(s ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 
-export const toSlug = (s: string | null | undefined) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+export const TYPES = ['public', 'prive', 'semi_public', 'militaire'] as const;
+export type SchoolType = (typeof TYPES)[number];
+export const DEGREES = [
+  'Technicien',
+  'DUT/BTS',
+  'Licence/Bachelor',
+  'Ingénieur',
+  'Master',
+  'Doctorat',
+  'Architecte',
+  'Officier',
+];
+export function degreeGroups(value = '') {
+  return DEGREES.filter((label) =>
+    label.split('/').some((word) => value.toLowerCase().includes(word.toLowerCase())),
+  );
+}
+function cleanDegree(value: string) {
+  return value && !value.includes('diplôme selon programme') ? value : undefined;
+}
+const seenSlugs = new Set<string>();
+function campusSlug(row: RawSchoolRecord) {
+  const base = toSlug((row.Sigle || row.Établissement) + '-' + row.Ville);
+  const slug = seenSlugs.has(base) ? toSlug(row.Établissement + '-' + row.Ville) : base;
+  seenSlugs.add(slug);
+  return slug;
+}
 
-export type SchoolType = 'public' | 'private';
-
-export interface School {
+export interface School extends Info {
   id: string;
   slug: string;
   name: string;
@@ -49,6 +70,12 @@ export const FIELDS = [
   'Sciences',
   'Agriculture & Vétérinaire',
   'Économie & Statistique',
+  'Communication & Médias',
+  'Arts & Design',
+  'Droit',
+  'Lettres & Sciences humaines',
+  'Éducation',
+  'Défense & Sécurité',
 ] as const;
 
 export const ACCESS_LEVELS = ['Après le bac', 'Bac +2', 'Master'] as const;
@@ -56,12 +83,12 @@ export const ACCESS_LEVELS = ['Après le bac', 'Bac +2', 'Master'] as const;
 export const ADMISSION_METHODS = ['Concours', 'Dossier', 'Sélection'] as const;
 
 interface RawSchoolRecord {
-  'Établissement': string;
-  'Sigle': string;
+  Établissement: string;
+  Sigle: string;
   'Réseau / catégorie': string;
-  'Statut': string;
+  Statut: string;
   'Université / tutelle': string;
-  'Ville': string;
+  Ville: string;
   'Domaine principal': string;
   'Diplôme / niveau': string;
   "Mode d'accès": string;
@@ -87,9 +114,11 @@ const inferFields = (domain: string): string[] => {
   const value = domain.toLocaleLowerCase('fr');
   const fields = new Set<string>();
   if (/ingén|industrie|génie|technique|travaux publics|textile/.test(value)) fields.add('Ingénierie');
-  if (/informatique|digital|numérique|intelligence artificielle|\bia\b/.test(value)) fields.add('Informatique & Digital');
+  if (/informatique|digital|numérique|intelligence artificielle|\bia\b/.test(value))
+    fields.add('Informatique & Digital');
   if (/médec|santé|pharma|dentaire|infirm/.test(value)) fields.add('Médecine & Santé');
-  if (/commerce|gestion|business|management|finance|marketing/.test(value)) fields.add('Commerce & Management');
+  if (/commerce|gestion|business|management|finance|marketing/.test(value))
+    fields.add('Commerce & Management');
   if (/architecture|design|urbanisme/.test(value)) fields.add('Architecture');
   if (/science|chimie|physique|math|biologie/.test(value)) fields.add('Sciences');
   if (/agro|agri|vétérinaire/.test(value)) fields.add('Agriculture & Vétérinaire');
@@ -124,30 +153,59 @@ export const SCHOOL_DATASET_META = {
   sources: dataset.sources,
 };
 
-export const SCHOOLS: School[] = dataset.data.map((row, index) => ({
-  id: String(index + 1),
-  slug: toSlug(`${row.Sigle || row.Établissement}-${row.Ville}`),
-  name: row.Établissement,
-  acronym: row.Sigle || undefined,
-  type: row.Statut.toLocaleLowerCase('fr').includes('priv') ? 'private' : 'public',
-  rawType: row.Statut || 'Public',
-  city: row.Ville || 'Non renseignée',
-  fields: inferFields(row['Domaine principal']),
-  accessLevels: inferAccessLevels(row['Diplôme / niveau'], row["Mode d'accès"]),
-  admissionMethods: inferAdmissionMethods(row["Mode d'accès"]),
-  network: row['Réseau / catégorie'] || undefined,
-  authority: row['Université / tutelle'] || undefined,
-  domain: row['Domaine principal'] || undefined,
-  degree: row['Diplôme / niveau'] || undefined,
-  bacProfiles: row['Bacs / profils'] || undefined,
-  deadline2026: row['Date limite 2026'] || undefined,
-  contestStatus2026: row['Statut concours 2026'] || undefined,
-  sourceUrl: row['Source principale'] || undefined,
-  contestSourceUrl: row['Source concours'] || undefined,
-  verificationLevel: row['Niveau de vérification'] || undefined,
-}));
+export const SCHOOLS: School[] = dataset.data.map((row, index) => {
+  const slug = campusSlug(row);
+  const access = row["Mode d'accès"];
+  const deadline = row['Date limite 2026'];
+  return {
+    nameFr: row.Établissement,
+    nameAr: arabicName(row.Établissement, row.Sigle, row.Ville),
+    sources: [...new Set([row['Source principale'], row['Source concours']].filter(Boolean))].map((url) => ({
+      url,
+      label: new URL(url).hostname,
+    })),
+    admissionMode: /concours|tafem|cnc/i.test(access)
+      ? 'concours'
+      : /ouvert/i.test(access)
+        ? 'acces_ouvert'
+        : /dossier/i.test(access)
+          ? 'dossier'
+          : undefined,
+    admission: deadline ? { year: 2026, deadline } : undefined,
+    bacGroups: groupBacs(row['Bacs / profils']),
+    ...supplements[slug],
+    id: String(index + 1),
+    slug,
+    name: row.Établissement,
+    acronym: row.Sigle || undefined,
+    type: /militaire/i.test(row.Statut)
+      ? 'militaire'
+      : /partenariat/i.test(row.Statut)
+        ? 'semi_public'
+        : /priv/i.test(row.Statut)
+          ? 'prive'
+          : 'public',
+    rawType: row.Statut || 'Public',
+    city: row.Ville,
+    fields: inferFields(row['Domaine principal']),
+    accessLevels: inferAccessLevels(cleanDegree(row['Diplôme / niveau']) || '', row["Mode d'accès"]),
+    admissionMethods: inferAdmissionMethods(row["Mode d'accès"]),
+    network: row['Réseau / catégorie'] || undefined,
+    authority: row['Université / tutelle'] || undefined,
+    domain: row['Domaine principal'] || undefined,
+    degree: cleanDegree(row['Diplôme / niveau']),
+    bacProfiles: row['Bacs / profils'] || undefined,
+    deadline2026: row['Date limite 2026'] || undefined,
+    contestStatus2026: row['Statut concours 2026'] || undefined,
+    sourceUrl: row['Source principale'] || undefined,
+    contestSourceUrl: row['Source concours'] || undefined,
+    verificationLevel: row['Niveau de vérification'] || undefined,
+  };
+});
 
-export const CITIES = Array.from(new Set(SCHOOLS.map((s) => s.city))).sort((a, b) => a.localeCompare(b, 'fr'));
+export const CITIES = Array.from(new Set(SCHOOLS.map((s) => s.city))).sort((a, b) =>
+  a.localeCompare(b, 'fr'),
+);
 
 export const getFieldCounts = () => {
   const counts = new Map<string, number>();
@@ -180,7 +238,11 @@ export const EMPTY_FILTERS: SchoolFilters = {
   query: '',
 };
 
-const normalize = (s: string | null | undefined) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const normalize = (s: string | null | undefined) =>
+  String(s ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
 
 export const matchesQuery = (school: School, query: string): boolean => {
   if (!query.trim()) return true;
@@ -198,8 +260,13 @@ export const filterSchools = (schools: School[], filters: SchoolFilters): School
     if (filters.types.length && !filters.types.includes(s.type)) return false;
     if (filters.cities.length && !filters.cities.includes(s.city)) return false;
     if (filters.fields.length && !filters.fields.some((f) => s.fields.includes(f))) return false;
-    if (filters.accessLevels.length && !filters.accessLevels.some((a) => s.accessLevels.includes(a))) return false;
-    if (filters.admissionMethods.length && !filters.admissionMethods.some((a) => s.admissionMethods.includes(a))) return false;
+    if (filters.accessLevels.length && !filters.accessLevels.some((a) => s.accessLevels.includes(a)))
+      return false;
+    if (
+      filters.admissionMethods.length &&
+      !filters.admissionMethods.some((a) => s.admissionMethods.includes(a))
+    )
+      return false;
     if (!matchesQuery(s, filters.query)) return false;
     return true;
   });
@@ -214,7 +281,9 @@ export const getSuggestions = (query: string, limit = 5): SearchSuggestions => {
   const q = normalize(query.trim());
   if (!q) return { schools: [], fields: [], cities: [] };
   return {
-    schools: SCHOOLS.filter((s) => normalize(s.name).includes(q) || (s.acronym && normalize(s.acronym).includes(q))).slice(0, limit),
+    schools: SCHOOLS.filter(
+      (s) => normalize(s.name).includes(q) || (s.acronym && normalize(s.acronym).includes(q)),
+    ).slice(0, limit),
     fields: FIELDS.filter((f) => normalize(f).includes(q)).slice(0, limit),
     cities: CITIES.filter((c) => normalize(c).includes(q)).slice(0, limit),
   };
@@ -247,10 +316,19 @@ export const MIN_MATCH_DIMENSIONS = 2;
 
 export const computeMatch = (school: School, profile: SchoolProfile): MatchResult | null => {
   const checks: MatchCheck[] = [];
-  if (profile.field) checks.push({ label: `Filière : ${profile.field}`, met: school.fields.includes(profile.field) });
+  if (profile.field)
+    checks.push({ label: `Filière : ${profile.field}`, met: school.fields.includes(profile.field) });
   if (profile.city) checks.push({ label: `Ville : ${profile.city}`, met: school.city === profile.city });
-  if (profile.accessLevel) checks.push({ label: `Niveau : ${profile.accessLevel}`, met: school.accessLevels.includes(profile.accessLevel) });
-  if (profile.type) checks.push({ label: profile.type === 'public' ? 'École publique' : 'École privée', met: school.type === profile.type });
+  if (profile.accessLevel)
+    checks.push({
+      label: `Niveau : ${profile.accessLevel}`,
+      met: school.accessLevels.includes(profile.accessLevel),
+    });
+  if (profile.type)
+    checks.push({
+      label: profile.type === 'public' ? 'École publique' : 'École privée',
+      met: school.type === profile.type,
+    });
 
   if (checks.length < MIN_MATCH_DIMENSIONS) return null;
   const met = checks.filter((c) => c.met).length;

@@ -1,6 +1,7 @@
-import { School, SchoolType, SCHOOLS, toSlug } from './schools';
+import { Info, families, supplements } from './schoolInfo';
+import { degreeGroups, DEGREES, FIELDS, School, SchoolType, SCHOOLS, toSlug } from './schools';
 
-export interface Institution {
+export interface Institution extends Info {
   id: string;
   favoriteId: string;
   slug: string;
@@ -38,20 +39,43 @@ export const VERIFIED_NETWORKS = {
 
 const unique = (values: Array<string | undefined>) => [...new Set(values.filter(Boolean) as string[])];
 
-const buildInstitution = (id: string, name: string, acronym: string | undefined, campuses: School[], isNetwork: boolean): Institution => ({
+export const buildInstitution = (
+  id: string,
+  name: string,
+  acronym: string | undefined,
+  campuses: School[],
+  isNetwork: boolean,
+): Institution => ({
+  ...(isNetwork
+    ? {
+        nameFr: name,
+        nameAr: families[acronym!],
+        sources: Array.from(new Map(campuses.flatMap((c) => c.sources).map((s) => [s.url, s])).values()),
+        admission: campuses.every(
+          (c) => JSON.stringify(c.admission) === JSON.stringify(campuses[0].admission),
+        )
+          ? campuses[0].admission
+          : undefined,
+        admissionMode: campuses.every((c) => c.admissionMode === campuses[0].admissionMode)
+          ? campuses[0].admissionMode
+          : undefined,
+        bacGroups: [...new Set(campuses.flatMap((c) => c.acceptedBacs ?? c.bacGroups ?? []))],
+        ...supplements[id],
+      }
+    : campuses[0]),
   id,
   favoriteId: `institution:${id}`,
   slug: isNetwork ? toSlug(acronym || name) : campuses[0].slug,
   acronym,
   name,
-  type: campuses.every((campus) => campus.type === 'private') ? 'private' : 'public',
+  type: campuses[0].type,
   rawTypes: unique(campuses.map((campus) => campus.rawType)),
   campuses,
-  cities: unique(campuses.map((campus) => campus.city)).sort((a, b) => a.localeCompare(b, 'fr')),
+  cities: unique(campuses.map((campus) => campus.city)),
   fields: unique(campuses.flatMap((campus) => campus.fields)),
   accessLevels: unique(campuses.flatMap((campus) => campus.accessLevels)),
   admissionMethods: unique(campuses.flatMap((campus) => campus.admissionMethods)),
-  degrees: unique(campuses.map((campus) => campus.degree)),
+  degrees: unique(campuses.flatMap((campus) => degreeGroups(campus.degree))),
   bacProfiles: unique(campuses.map((campus) => campus.bacProfiles)),
   domains: unique(campuses.map((campus) => campus.domain)),
   authorities: unique(campuses.map((campus) => campus.authority)),
@@ -60,54 +84,26 @@ const buildInstitution = (id: string, name: string, acronym: string | undefined,
 });
 
 const groupedCampusIds = new Set<string>();
-const networkInstitutions = Object.entries(VERIFIED_NETWORKS).map(([acronym, config]) => {
-  const campuses = SCHOOLS.filter((school) => school.network === config.sourceCategory);
-  campuses.forEach((campus) => groupedCampusIds.add(campus.id));
-  return buildInstitution(`network-${acronym.toLowerCase()}`, config.name, acronym, campuses, true);
-}).filter((institution) => institution.campuses.length > 0);
+const networkInstitutions = Object.entries(VERIFIED_NETWORKS)
+  .map(([acronym, config]) => {
+    const campuses = SCHOOLS.filter((school) => school.network === config.sourceCategory);
+    campuses.forEach((campus) => groupedCampusIds.add(campus.id));
+    return buildInstitution(`network-${acronym.toLowerCase()}`, config.name, acronym, campuses, true);
+  })
+  .filter((institution) => institution.campuses.length > 0);
 
-const independentInstitutions = SCHOOLS
-  .filter((school) => !groupedCampusIds.has(school.id))
-  .map((school) => buildInstitution(`school-${school.id}`, school.name, school.acronym, [school], false));
+const independentInstitutions = SCHOOLS.filter((school) => !groupedCampusIds.has(school.id)).map((school) =>
+  buildInstitution(`school-${school.id}`, school.name, school.acronym, [school], false),
+);
 
-export const INSTITUTIONS: Institution[] = [...networkInstitutions, ...independentInstitutions]
-  .sort((a, b) => (a.acronym || a.name).localeCompare(b.acronym || b.name, 'fr'));
+export const INSTITUTIONS: Institution[] = [...networkInstitutions, ...independentInstitutions].sort((a, b) =>
+  (a.acronym || a.name).localeCompare(b.acronym || b.name, 'fr'),
+);
 
-export const INSTITUTION_CITIES = unique(INSTITUTIONS.flatMap((institution) => institution.cities)).sort((a, b) => a.localeCompare(b, 'fr'));
-export const INSTITUTION_FIELDS = unique(INSTITUTIONS.flatMap((institution) => institution.fields)).sort((a, b) => a.localeCompare(b, 'fr'));
-export const INSTITUTION_DEGREES = unique(INSTITUTIONS.flatMap((institution) => institution.degrees)).sort((a, b) => a.localeCompare(b, 'fr'));
-
-export interface InstitutionFilters {
-  query: string;
-  types: SchoolType[];
-  cities: string[];
-  fields: string[];
-  degrees: string[];
-}
-
-export const EMPTY_INSTITUTION_FILTERS: InstitutionFilters = { query: '', types: [], cities: [], fields: [], degrees: [] };
-
-const normalize = (value: string | undefined) => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-export const matchingCampuses = (institution: Institution, filters: InstitutionFilters): School[] => {
-  const query = normalize(filters.query.trim());
-  const institutionMatchesQuery = !query || [institution.name, institution.acronym, ...institution.domains, ...institution.degrees, ...institution.bacProfiles]
-    .some((value) => normalize(value).includes(query));
-
-  return institution.campuses.filter((campus) => {
-    if (filters.types.length && !filters.types.includes(campus.type)) return false;
-    if (filters.cities.length && !filters.cities.includes(campus.city)) return false;
-    if (filters.fields.length && !filters.fields.some((field) => campus.fields.includes(field))) return false;
-    if (filters.degrees.length && (!campus.degree || !filters.degrees.includes(campus.degree))) return false;
-    if (query && !institutionMatchesQuery) {
-      const campusHaystack = [campus.name, campus.acronym, campus.city, campus.domain, campus.degree, campus.bacProfiles, ...campus.fields].map(normalize);
-      if (!campusHaystack.some((value) => value.includes(query))) return false;
-    }
-    return true;
-  });
-};
-
-export const filterInstitutions = (institutions: Institution[], filters: InstitutionFilters) =>
-  institutions.filter((institution) => matchingCampuses(institution, filters).length > 0);
-
-export const getInstitutionBySlug = (slug: string | undefined) => INSTITUTIONS.find((institution) => institution.slug === slug);
+export const INSTITUTION_CITIES = unique(INSTITUTIONS.flatMap((institution) => institution.cities)).sort(
+  (a, b) => a.localeCompare(b, 'fr'),
+);
+export const INSTITUTION_FIELDS = [...FIELDS];
+export const INSTITUTION_DEGREES = DEGREES;
+export const getInstitutionBySlug = (slug: string | undefined) =>
+  INSTITUTIONS.find((institution) => institution.slug === slug);

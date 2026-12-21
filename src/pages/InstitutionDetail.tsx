@@ -1,55 +1,486 @@
-import React from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Award, BookOpen, Building2, Clock3, ExternalLink, GraduationCap, Heart, Info, MapPin, MapPinned, Scale, ShieldCheck } from 'lucide-react';
+import { ReactNode, useState, useEffect } from 'react';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import SEO from '../components/SEO';
-import { getInstitutionBySlug } from '../constants/institutions';
-import { useCompareList, useFavorites } from '../hooks/useSchoolCollections';
+import { buildInstitution, INSTITUTIONS, Institution, getInstitutionBySlug } from '../constants/institutions';
+import { BACS, Bac } from '../constants/schoolInfo';
+import { Shell, Mark, Modal, base, route, useCopy, useLists, whatsapp, types } from './Directory';
 
-const Block: React.FC<{ id: string; icon: React.ElementType; title: string; children: React.ReactNode }> = ({ id, icon: Icon, title, children }) => <section id={id} className="scroll-mt-28 bg-white border border-slate-200 rounded-[1.6rem] p-5 sm:p-7"><div className="flex items-center gap-3 mb-5"><span className="w-11 h-11 rounded-2xl bg-blue-50 text-primary flex items-center justify-center"><Icon size={21} /></span><h2 className="text-xl font-black text-slate-900">{title}</h2></div>{children}</section>;
-const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 flex items-start gap-3 text-sm text-slate-500 font-medium"><Info size={17} className="shrink-0 mt-0.5" />{children}</div>;
-
-export const InstitutionDetail: React.FC = () => {
-  const { institutionSlug } = useParams<{ institutionSlug: string }>();
-  const { t, i18n } = useTranslation();
-  const institution = getInstitutionBySlug(institutionSlug);
-  const favorites = useFavorites();
-  const compare = useCompareList();
-  if (!institution) return <Navigate to="/higher-schools" replace />;
-
-  const isArabic = i18n.language.startsWith('ar');
-  const name = isArabic && institution.isNetwork && institution.acronym
-    ? t(`higherSchools.schoolFamilies.${institution.acronym}`, { defaultValue: institution.name })
-    : institution.name;
-  const ids = [institution.favoriteId, ...institution.campuses.map((campus) => campus.id)];
-  const isFavorite = favorites.hasAny(ids);
-  const isCompared = compare.hasAny(ids);
-  const fields = institution.fields.map((field) => t(`higherSchools.fields.${field}`, field));
-  const cities = institution.cities.map((city) => t(`higherSchools.cities.${city}`, city));
-  const raw = institution.rawTypes.join(' ').toLocaleLowerCase('fr');
-  const typeKey = raw.includes('militaire') ? 'military' : raw.includes('partenariat') ? 'partnership' : institution.type;
-  const type = t(`higherSchools.types.${typeKey}`);
-
-  return <div dir={i18n.dir()} lang={isArabic ? 'ar' : 'fr'} className="min-h-screen bg-[#F7F9FC] pb-20 text-start">
-    <SEO title={`${institution.acronym ? `${institution.acronym} — ` : ''}${name}`} description={t('higherSchools.directoryV2.institutionSeo', { name, campuses: institution.campuses.length, fields: fields.join(', ') })} url={`/higher-schools/institution/${institution.slug}`} jsonLd={[{ '@type': 'CollegeOrUniversity', name, alternateName: institution.acronym, subOrganization: institution.campuses.map((campus) => ({ '@type': 'CollegeOrUniversity', name: campus.name, address: { '@type': 'PostalAddress', addressLocality: campus.city, addressCountry: 'MA' } })) }]} />
-    <header className="bg-white border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Link to="/higher-schools" className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-primary"><ArrowLeft size={16} className="rtl:rotate-180" />{t('higherSchools.detail.backToSchools')}</Link>
-        <div className="mt-7 flex flex-col lg:flex-row lg:items-start gap-6">
-          <div className="w-24 h-24 rounded-[1.6rem] bg-blue-50 text-primary flex items-center justify-center text-xl font-black ring-1 ring-blue-100">{(institution.acronym || name.slice(0, 3)).slice(0, 4)}</div>
-          <div className="flex-1"><div className="flex flex-wrap gap-2 mb-3"><span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-black uppercase">{type}</span>{institution.isNetwork && <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-black uppercase">{t('higherSchools.directoryV2.globalNetwork')}</span>}</div><h1 className="text-3xl md:text-4xl font-black text-slate-950 tracking-tight">{name}</h1>{institution.acronym && <p className="text-primary font-black mt-2">{institution.acronym}</p>}<p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-500 font-semibold mt-3"><span className="inline-flex items-center gap-1.5"><MapPinned size={15} />{t('higherSchools.directoryV2.campusCount', { count: institution.campuses.length })}</span><span className="inline-flex items-center gap-1.5"><BookOpen size={15} />{fields.join(isArabic ? '، ' : ', ')}</span></p></div>
-          <div className="flex flex-wrap gap-2"><button onClick={() => favorites.toggleCanonical(institution.favoriteId, institution.campuses.map((campus) => campus.id))} className={`min-h-[46px] px-4 rounded-xl border flex items-center gap-2 font-black text-sm ${isFavorite ? 'bg-red-50 text-red-600 border-red-100' : 'bg-white border-slate-200'}`}><Heart size={17} fill={isFavorite ? 'currentColor' : 'none'} />{isFavorite ? t('higherSchools.detail.favorite') : t('higherSchools.card.addToFav')}</button><button onClick={() => compare.toggleCanonical(institution.favoriteId, institution.campuses.map((campus) => campus.id))} className={`min-h-[46px] px-4 rounded-xl border flex items-center gap-2 font-black text-sm ${isCompared ? 'bg-blue-50 text-primary border-blue-200' : 'bg-white border-slate-200'}`}><Scale size={17} />{t('higherSchools.detail.compare')}</button></div>
+export function InstitutionDetail() {
+  const { slug, institutionSlug } = useParams();
+  const parent = slug
+    ? INSTITUTIONS.find((i) => i.campuses.some((c) => c.slug === slug))
+    : getInstitutionBySlug(institutionSlug);
+  if (!parent) return <Navigate to={base} replace />;
+  const campus = parent.campuses.find((c) => c.slug === slug);
+  const s = campus ? buildInstitution(parent.id, campus.name, campus.acronym, [campus], false) : parent;
+  return <Detail key={s.slug} s={s} parent={parent} />;
+}
+function Reminder({ s }: { s: Institution }) {
+  const { l, name } = useCopy();
+  const [phone, set] = useState('');
+  return (
+    <form
+      className="reminder"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const msg =
+          l('Je souhaite être prévenu des inscriptions pour ', 'أرغب في تلقي تنبيه عند فتح التسجيل في ') +
+          name(s) +
+          l('. J’accepte d’être contacté sur WhatsApp au ', '. أوافق على التواصل معي عبر واتساب على الرقم ') +
+          phone;
+        window.open(whatsapp + '?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
+      }}
+    >
+      <h2>
+        {s.admissionMode === 'concours'
+          ? l('Ne rate pas le concours', 'لا تفوّت المباراة')
+          : l('Ouverture des inscriptions', 'فتح التسجيل')}
+      </h2>
+      <p>
+        {l('Envoie ta demande sur WhatsApp pour recevoir une alerte.', 'أرسل طلبك عبر واتساب لتلقي تنبيه.')}
+      </p>
+      <label>
+        {l('Ton numéro WhatsApp', 'رقم واتساب')}
+        <input
+          required
+          autoComplete="tel"
+          dir="ltr"
+          type="tel"
+          value={phone}
+          onChange={(e) => set(e.target.value)}
+          pattern="(0|\+212)\s*[67](\s*[0-9]){8}"
+          placeholder="06 00 00 00 00"
+          title={l('Numéro marocain commençant par 06, 07 ou +212', 'رقم مغربي يبدأ بـ 06 أو 07 أو ‎+212')}
+        />
+      </label>
+      <label className="consent">
+        <input type="checkbox" required />
+        {l(
+          'J’accepte que Tilmid me contacte sur WhatsApp pour cette alerte.',
+          'أوافق على أن تتواصل معي تلميذ عبر واتساب لهذا التنبيه.',
+        )}
+      </label>
+      <Link to="/privacy-policy" target="_blank">
+        {l('Politique de confidentialité', 'سياسة الخصوصية')}
+      </Link>
+      <button className="btn">{l('Me prévenir', 'نبّهني')}</button>
+      <a href={whatsapp}>{l('Parler à un conseiller', 'تحدث مع مستشار')}</a>
+    </form>
+  );
+}
+function Detail({ s, parent }: { s: Institution; parent: Institution }) {
+  const { l, lang, rtl, name, admission, duration, fees, cities, years, unit } = useCopy();
+  const { favorite, compare, bar } = useLists();
+  const location = useLocation();
+  const [bac, choose] = useState<Bac>();
+  const [show, set] = useState(false);
+  const [active, activate] = useState('');
+  useEffect(() => {
+    const els = [...document.querySelectorAll<HTMLElement>('.content section')];
+    const onScroll = () => {
+      const id = els.filter((el) => el.getBoundingClientRect().top <= 100).pop()?.id || els[0]?.id;
+      activate(id);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll);
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [s.slug]);
+  const back = location.state?.from;
+  const title = name(s),
+    type = l(types[s.type]);
+  const money = fees(s) + (s.feesMin != null && !s.isFree ? ' ' + unit : '');
+  const join = rtl ? '، ' : ', ';
+  const degrees = s.degrees.map((v) => l(v)).join(join);
+  const facts = [
+    ['Durée', duration(s)],
+    ['Frais', money],
+    ['Admission', admission(s)],
+    ['Diplôme', degrees],
+    ['Campus', s.cities.length > 1 ? s.cities.length + l(' villes', ' مدن') : cities(s)],
+  ].filter(([, v]) => v);
+  const date = (v: string) =>
+    new Date(v + 'T12:00:00Z').toLocaleDateString(rtl ? 'ar-MA' : 'fr-FR', {
+      dateStyle: 'long',
+      timeZone: 'Africa/Casablanca',
+    });
+  const a = s.admission;
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca' }).format(new Date());
+  const expired = a?.deadline && a.deadline < today;
+  const next = a && Math.max(a.year + 1, Number(today.slice(0, 4)));
+  const contest = s.admissionMode === 'concours';
+  const event = contest ? l('Concours', 'مباراة') : l('Inscriptions', 'التسجيل');
+  const groups = s.acceptedBacs ?? s.bacGroups ?? [];
+  const cutoffs = s.thresholds || [];
+  const sections: { id: string; label: string; heading: string; body: ReactNode }[] = [];
+  function add(id: string, label: string, heading: string, body: ReactNode) {
+    sections.push({ id, label, heading, body });
+  }
+  if (a || admission(s))
+    add(
+      'admission',
+      l('Admission'),
+      l('Admission'),
+      <>
+        {a?.deadline ? (
+          <div className="notice">
+            <h3>
+              {expired
+                ? event + ' ' + next + l(' · dates pas encore annoncées', ' · لم تعلن المواعيد بعد')
+                : event + ' ' + a.year}
+            </h3>
+            <p>
+              {expired
+                ? l('La dernière échéance connue était le ', 'آخر أجل معروف هو ')
+                : l('Clôture le ', 'آخر أجل هو ')}
+              {date(a.deadline)}
+            </p>
+          </div>
+        ) : (
+          <strong>{admission(s)}</strong>
+        )}
+        {a?.opens && (
+          <p>
+            {l('Ouverture le ', 'بداية التسجيل في ')}
+            {date(a.opens)}
+          </p>
+        )}
+        {a?.steps?.length ? (
+          <ol className="steps">
+            {a.steps.map((v, j) => (
+              <li key={j}>{v[lang]}</li>
+            ))}
+          </ol>
+        ) : null}
+      </>,
+    );
+  if (groups.length)
+    add(
+      'bacs',
+      l('Bacs'),
+      l('Ton bac est-il accepté ?', 'هل تقبل بكالوريتك؟'),
+      <>
+        <div className="chips">
+          {BACS.map((v) => (
+            <button aria-pressed={bac === v} key={v} onClick={() => choose(v)}>
+              {l(v)}
+            </button>
+          ))}
         </div>
-        <dl className="grid sm:grid-cols-3 gap-3 mt-7"><div className="p-4 rounded-2xl bg-slate-50 border border-slate-200"><dt className="text-[11px] font-black uppercase text-slate-400">{t('higherSchools.detail.studyYears')}</dt><dd className="font-black text-sm mt-1">{t('higherSchools.detail.durationUnknown')}</dd></div><div className="p-4 rounded-2xl bg-slate-50 border border-slate-200"><dt className="text-[11px] font-black uppercase text-slate-400">{t('higherSchools.detail.diplomasAwarded')}</dt><dd className="font-black text-sm mt-1">{institution.degrees.join(' · ') || t('higherSchools.detail.diplomaUnknown')}</dd></div><div className="p-4 rounded-2xl bg-slate-50 border border-slate-200"><dt className="text-[11px] font-black uppercase text-slate-400">{t('higherSchools.detail.campuses')}</dt><dd className="font-black text-sm mt-1">{institution.campuses.length}</dd></div></dl>
+        <p role="status" className={'answer ' + (bac && groups.includes(bac) ? 'accepted' : '')}>
+          {!bac
+            ? l('Profils indiqués · ', 'الشعب المذكورة · ') + groups.map((v) => l(v)).join(join)
+            : s.acceptedBacs
+              ? groups.includes(bac)
+                ? l('Oui, ce bac permet de candidater.', 'نعم، يمكنك الترشح بهذه البكالوريا.')
+                : l('Non, ce bac ne figure pas parmi les séries acceptées.', 'لا، هذه الشعبة غير مقبولة.')
+              : groups.includes(bac)
+                ? l(
+                    'Ton bac correspond au profil indiqué. Vérifie les conditions dans l’avis de cette année.',
+                    'شعبتك تناسب الفئة المذكورة. راجع شروط إعلان هذه السنة.',
+                  )
+                : l(
+                    'La source ne confirme pas cette série. Consulte l’avis avant de candidater.',
+                    'المصدر لا يؤكد قبول هذه الشعبة. راجع الإعلان قبل الترشح.',
+                  )}
+        </p>
+      </>,
+    );
+  const campusLabel = cutoffs.length ? l('Seuils et campus', 'العتبات والفروع') : l('Campus');
+  add(
+    'campus',
+    cutoffs.length ? l('Seuils') : l('Campus'),
+    campusLabel,
+    <div className="tableBox">
+      <table>
+        <thead>
+          <tr>
+            <th>{l('Ville')}</th>
+            {!!cutoffs.length && (
+              <>
+                <th>{l('Seuil', 'العتبة')}</th>
+                <th>{l('Source', 'المصدر')}</th>
+              </>
+            )}
+            <th>{l('Carte', 'الخريطة')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {s.campuses.map((c) => {
+            const rows = cutoffs.filter((t) => t.campus === c.slug || t.campus === c.city);
+            return (
+              <tr key={c.slug}>
+                <td>{s.isNetwork ? <Link to={base + '/' + c.slug}>{l(c.city)}</Link> : l(c.city)}</td>
+                {!!cutoffs.length && (
+                  <>
+                    <td>
+                      {rows.map((t) => (
+                        <div key={t.year}>
+                          {t.score}/20 ({t.year})
+                        </div>
+                      ))}
+                    </td>
+                    <td>
+                      {rows.map((t) => (
+                        <div key={t.year}>
+                          {t.status === 'officiel' ? l('Officiel', 'رسمي') : l('Estimation', 'تقدير')}
+                        </div>
+                      ))}
+                    </td>
+                  </>
+                )}
+                <td>
+                  <a
+                    href={
+                      'https://www.google.com/maps/search/?api=1&query=' +
+                      encodeURIComponent(c.name + ' ' + c.city + ' Maroc')
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {l('Voir la carte', 'الخريطة')}
+                  </a>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>,
+  );
+  if (s.fields.length || degrees || s.programs?.length)
+    add(
+      'formation',
+      l('Formation'),
+      l('Formation'),
+      <>
+        <p>{s.fields.map((v) => l(v)).join(join)}</p>
+        {degrees && <h3>{degrees}</h3>}
+        {s.programs?.map((p, j) => (
+          <p key={j}>
+            {p.name[lang]} · {l(p.degree)} · {years(p.duration)}
+          </p>
+        ))}
+      </>,
+    );
+  if (money || s.scholarships?.length)
+    add(
+      'fees',
+      l('Frais'),
+      l('Frais et bourses', 'الرسوم والمنح'),
+      <>
+        <strong className={s.isFree ? 'free' : ''}>{money}</strong>
+        {s.scholarships?.map((v, j) => (
+          <p key={j}>{v[lang]}</p>
+        ))}
+      </>,
+    );
+  if (s.careers?.length)
+    add(
+      'jobs',
+      l('Débouchés'),
+      l('Débouchés'),
+      <div className="chips">
+        {s.careers.map((v, j) => (
+          <strong key={j}>{v[lang]}</strong>
+        ))}
+      </div>,
+    );
+  if (s.faq?.length)
+    add(
+      'faq',
+      l('Questions'),
+      l('Questions fréquentes', 'أسئلة شائعة'),
+      s.faq.map((f, j) => (
+        <details key={j}>
+          <summary>{f.question[lang]}</summary>
+          <p>{f.answer[lang]}</p>
+        </details>
+      )),
+    );
+  const score = (i: Institution) =>
+    Number(s.fields.some((f) => i.fields.includes(f))) * 2 +
+    Number(s.cities.some((v) => i.cities.includes(v)));
+  const similar = INSTITUTIONS.filter((i) => i.id !== parent.id && score(i))
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, 3);
+  const url = 'https://tilmide.ma' + location.pathname;
+  const schema = [
+    {
+      '@type': 'CollegeOrUniversity',
+      name: title,
+      alternateName: s.acronym,
+      url,
+      address: !s.isNetwork
+        ? { '@type': 'PostalAddress', addressLocality: s.cities[0], addressCountry: 'MA' }
+        : undefined,
+      subOrganization: s.isNetwork
+        ? s.campuses.map((c) => ({
+            '@type': 'CollegeOrUniversity',
+            name: rtl ? c.nameAr : c.name,
+            url: 'https://tilmide.ma' + base + '/' + c.slug,
+            address: { '@type': 'PostalAddress', addressLocality: c.city, addressCountry: 'MA' },
+          }))
+        : undefined,
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: l('Écoles', 'المدارس'), item: 'https://tilmide.ma' + base },
+        { '@type': 'ListItem', position: 2, name: title, item: url },
+      ],
+    },
+    ...(s.faq?.length
+      ? [
+          {
+            '@type': 'FAQPage',
+            mainEntity: s.faq.map((f) => ({
+              '@type': 'Question',
+              name: f.question[lang],
+              acceptedAnswer: { '@type': 'Answer', text: f.answer[lang] },
+            })),
+          },
+        ]
+      : []),
+  ];
+  const desc = [title, type, cities(s), admission(s), degrees].filter(Boolean).join(' · ');
+  const alert = contest ? l('Me prévenir du concours', 'نبّهني للمباراة') : l('Me prévenir', 'نبّهني');
+  return (
+    <Shell detail>
+      <SEO title={title} description={desc} image={s.coverUrl} jsonLd={schema} />
+      <div className="mast">
+        <div className="wrap">
+          <div>
+            <div className="row">
+              <Link to={typeof back === 'string' && back.startsWith(base) ? back : base}>
+                {rtl ? '→' : '←'} {l('Écoles', 'المدارس')}
+              </Link>
+              <img className="brand mobile" src="/tilmid-logo.png" alt="Tilmid" />
+            </div>
+            <div className="identity">
+              <Mark s={s} />
+              <div>
+                <h1>{title}</h1>
+                {!rtl && s.nameAr && (
+                  <p lang="ar" dir="rtl">
+                    {s.nameAr}
+                  </p>
+                )}
+                <p className="desktop">
+                  {type} · {cities(s)}
+                </p>
+              </div>
+            </div>
+            <div className="actions desktop">
+              {sections[0].id === 'admission' && (
+                <a className="btn" href="#admission">
+                  {l('Comment candidater', 'كيفية الترشح')}
+                </a>
+              )}
+              {favorite(parent)}
+              {compare(parent)}
+            </div>
+          </div>
+          {s.coverUrl && <img className="cover desktop" src={s.coverUrl} alt={title} />}
+        </div>
       </div>
-    </header>
-
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <Block id="general" icon={Building2} title={t('higherSchools.detail.generalInfo')}><dl className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"><div className="p-4 rounded-2xl bg-slate-50"><dt className="text-xs font-black text-slate-400 uppercase">{t('higherSchools.detail.institutionType')}</dt><dd className="font-bold mt-2">{type}</dd></div><div className="p-4 rounded-2xl bg-slate-50"><dt className="text-xs font-black text-slate-400 uppercase">{t('higherSchools.detail.mainDomain')}</dt><dd className="font-bold mt-2">{fields.join(isArabic ? '، ' : ', ')}</dd></div><div className="p-4 rounded-2xl bg-slate-50"><dt className="text-xs font-black text-slate-400 uppercase">{t('higherSchools.detail.authority')}</dt><dd className="font-bold mt-2">{institution.authorities.join(' · ') || t('higherSchools.detail.notProvided')}</dd></div><div className="p-4 rounded-2xl bg-slate-50"><dt className="text-xs font-black text-slate-400 uppercase">{t('higherSchools.filters.admissionMethod')}</dt><dd className="font-bold mt-2">{institution.admissionMethods.map((method) => t(`higherSchools.admission.${method}`, method)).join(isArabic ? '، ' : ', ')}</dd></div></dl></Block>
-      <Block id="bacs" icon={ShieldCheck} title={t('higherSchools.detail.bacTitle')}>{institution.bacProfiles.length ? <div className="flex flex-wrap gap-2">{institution.bacProfiles.map((bac) => <span key={bac} className="px-3 py-2 rounded-xl bg-blue-50 border border-blue-100 text-sm text-blue-800 font-bold">{bac}</span>)}</div> : <Empty>{t('higherSchools.detail.bacNotProvided')}</Empty>}</Block>
-      <Block id="about" icon={GraduationCap} title={t('higherSchools.detail.aboutTitle')}><Empty>{t('higherSchools.detail.aboutMissing')}</Empty></Block>
-      <Block id="programs" icon={BookOpen} title={t('higherSchools.detail.programsTitle')}><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{institution.fields.map((field) => <article key={field} className="p-5 rounded-2xl border border-slate-200"><span className="text-[10px] uppercase tracking-widest font-black text-primary">{t('higherSchools.detail.referencedDomain')}</span><h3 className="font-black text-slate-900 mt-2">{t(`higherSchools.fields.${field}`, field)}</h3><p className="text-xs text-slate-400 font-medium mt-3">{t('higherSchools.detail.programDataNotice')}</p></article>)}</div></Block>
-      <Block id="campuses" icon={MapPinned} title={t('higherSchools.detail.campusTitle')}><p className="text-sm text-slate-500 font-medium mb-5">{cities.join(isArabic ? '، ' : ', ')}</p><div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{institution.campuses.map((campus) => <article key={campus.id} className="p-5 rounded-2xl border border-slate-200 flex flex-col"><div className="flex items-start gap-3"><span className="w-10 h-10 rounded-xl bg-blue-50 text-primary flex items-center justify-center shrink-0"><Building2 size={18} /></span><div><h3 className="font-black text-slate-900 leading-snug">{campus.acronym || campus.name}</h3><p className="text-sm text-slate-500 font-semibold mt-1 inline-flex items-center gap-1"><MapPin size={13} />{t(`higherSchools.cities.${campus.city}`, campus.city)}</p></div></div><p className="text-xs text-slate-400 font-medium mt-4">{campus.degree || t('higherSchools.detail.diplomaUnknown')}</p><div className="mt-auto pt-4 flex items-center gap-3"><Link to={`/higher-schools/${campus.slug}`} className="text-sm font-black text-primary hover:underline">{t('higherSchools.directoryV2.viewCampus')}</Link>{campus.sourceUrl && <a href={campus.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t('higherSchools.detail.officialWebsite')} className="text-slate-400 hover:text-primary"><ExternalLink size={15} /></a>}</div></article>)}</div></Block>
-    </main>
-  </div>;
-};
+      <div className="facts">
+        <dl className="wrap">
+          {facts.map(([k, v]) => (
+            <div key={k}>
+              <dt>{l(k)}</dt>
+              <dd className={k === 'Frais' && s.isFree ? 'free' : ''}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <nav className="toc">
+        <div className="wrap">
+          {sections.map((x) => (
+            <a key={x.id} aria-current={active === x.id ? 'location' : undefined} href={'#' + x.id}>
+              {x.label}
+            </a>
+          ))}
+        </div>
+      </nav>
+      <div className="wrap columns">
+        <div className="content">
+          {sections.map((x) => (
+            <section key={x.id} id={x.id}>
+              <h2>{x.heading}</h2>
+              {x.body}
+            </section>
+          ))}
+          <div className="mobile tools">
+            {favorite(parent)}
+            {compare(parent)}
+          </div>
+        </div>
+        <aside>
+          <div className="desktop">
+            <Reminder s={s} />
+          </div>
+          <div className="sources">
+            <h3>{l('Sources', 'المصادر')}</h3>
+            {s.officialWebsite && (
+              <a href={s.officialWebsite}>{l('Site officiel de l’école', 'الموقع الرسمي للمؤسسة')}</a>
+            )}
+            {a?.noticeUrl && <a href={a.noticeUrl}>{l('Avis de concours', 'إعلان المباراة')}</a>}
+            {s.sources.map((source) => (
+              <a key={source.url} href={source.url}>
+                {source.label}
+              </a>
+            ))}
+            {s.verifiedAt && (
+              <p>
+                {l('Vérifié par Tilmid le ', 'تحققت تلميذ من المعلومات بتاريخ ')}
+                {date(s.verifiedAt)}
+              </p>
+            )}
+            {parent.isNetwork && parent !== s && (
+              <Link to={route(parent)}>{l('Tous les campus', 'جميع الفروع')}</Link>
+            )}
+            <a
+              href={
+                'mailto:contact@tilmide.ma?subject=' +
+                encodeURIComponent(l('Correction · ', 'تصحيح · ') + title)
+              }
+            >
+              {l('Signaler une erreur', 'الإبلاغ عن خطأ')}
+            </a>
+          </div>
+        </aside>
+      </div>
+      {!!similar.length && (
+        <section className="similar">
+          <div className="wrap">
+            <h2>{l('Écoles similaires', 'مدارس مشابهة')}</h2>
+            <div className="cards">
+              {similar.map((i) => (
+                <Link key={i.id} to={route(i)}>
+                  <h3>{name(i)}</h3>
+                  <p>
+                    {l(types[i.type])} · {cities(i)}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+      <div className="mobile dock">
+        <button className="btn" onClick={() => set(true)}>
+          {alert}
+        </button>
+        <a className="btn green" href={whatsapp}>
+          {l('WhatsApp', 'واتساب')}
+        </a>
+      </div>
+      {show && (
+        <Modal title={alert} close={() => set(false)}>
+          <Reminder s={s} />
+        </Modal>
+      )}
+      {bar}
+    </Shell>
+  );
+}
