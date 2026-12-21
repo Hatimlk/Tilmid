@@ -32,7 +32,7 @@ const pool = mysql.createPool({ ...DB, connectionLimit: 4 });
 const TABLES = [
   'users', 'posts', 'coaches', 'students', 'appointments', 'activity_log', 'success_stories',
   'contact_messages', 'resources', 'timetable_tasks', 'coaching_requests', 'orientation_requests',
-  'self_guided_plans', 'goals', 'revision_sessions', 'habits', 'checkins', 'course_modules',
+  'plan_week_archives', 'self_guided_plans', 'goals', 'revision_sessions', 'habits', 'checkins', 'course_modules',
   'course_module_progress', 'feedback', 'collective_sessions', 'collective_session_registrations',
   'tool_options', 'platform_settings', 'notifications', 'login_attempts', 'rate_limit_events',
 ];
@@ -619,8 +619,11 @@ describe('admin writes stay consistent with ownership', () => {
   });
 
   it('POST /feedback accepts an appointment that belongs to the same student', async () => {
+    const before = Number(await scalar("SELECT COUNT(*) FROM notifications WHERE student_id = ? AND title = 'Nouveau feedback de votre coach'", [F.a]));
     const r = await call('POST', '/feedback', { token: F.tokenAdmin, body: { studentId: F.a, appointmentId: F.apptA, message: 'bien joué' } });
     assert.equal(r.status, 201, r.text);
+    const after = Number(await scalar("SELECT COUNT(*) FROM notifications WHERE student_id = ? AND title = 'Nouveau feedback de votre coach'", [F.a]));
+    assert.equal(after, before + 1, 'sending feedback must create one student notification');
   });
 
   it('POST /feedback rejects a check-in that belongs to a different student', async () => {
@@ -634,7 +637,32 @@ describe('admin writes stay consistent with ownership', () => {
   });
 });
 
-/* ---------------- 7. SELF-SERVICE AUTH ---------------- */
+/* ---------------- 7. WEEKLY ROLLOVER ---------------- */
+
+describe('weekly student data', () => {
+  it('starts a fresh Essentiel plan week and archives the previous week', async () => {
+    await pool.query(
+      "UPDATE self_guided_plans SET objective='Previous week', week_start=DATE_SUB(DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY), INTERVAL 7 DAY) WHERE student_id=?",
+      [F.b]
+    );
+    const r = await call('GET', '/plan', { token: F.tokenB });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.objective, '');
+    assert.equal(await scalar("SELECT objective FROM plan_week_archives WHERE student_id=? ORDER BY week_start DESC LIMIT 1", [F.b]), 'Previous week');
+  });
+
+  it('returns only the current planning week', async () => {
+    await pool.query(
+      'UPDATE timetable_tasks SET week_start=DATE_SUB(DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY), INTERVAL 7 DAY) WHERE id=?',
+      [F.ttB]
+    );
+    const r = await call('GET', '/timetable', { token: F.tokenB });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.some((task) => Number(task.id) === Number(F.ttB)), false);
+  });
+});
+
+/* ---------------- 8. SELF-SERVICE AUTH ---------------- */
 
 describe('signed-in identity', () => {
   it('GET /auth/me returns the caller\'s own student record', async () => {

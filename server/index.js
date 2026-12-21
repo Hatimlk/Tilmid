@@ -11,6 +11,7 @@ const { validateBody, parseParam, Int } = require('./validation');
 const { VALID_PACKAGES, normalizePackage, getEntitlements, hasEntitlement, canUserUse } = require('./entitlements');
 
 dotenv.config();
+process.env.TZ = process.env.APP_TIMEZONE || 'Africa/Casablanca';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -215,6 +216,75 @@ function parseJsonField(value, fallback) {
         return JSON.parse(value);
     } catch {
         return fallback;
+    }
+}
+
+function sqlDate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function currentWeekStart() {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+    return sqlDate(date);
+}
+
+function currentMonthStart() {
+    const date = new Date();
+    return sqlDate(new Date(date.getFullYear(), date.getMonth(), 1));
+}
+
+function normalizeDbDate(value) {
+    if (value instanceof Date) return sqlDate(value);
+    return String(value || '').slice(0, 10);
+}
+
+const hasPlanContent = (plan) => Boolean(
+    String(plan.objective || '').trim() || String(plan.obstacles || '').trim() ||
+    String(plan.student_note || '').trim() || parseJsonField(plan.actions, []).length ||
+    parseJsonField(plan.habits, []).length
+);
+
+async function rolloverWeeklyPlan(studentId) {
+    const weekStart = currentWeekStart();
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [rows] = await connection.query(
+            `SELECT p.*, s.package FROM self_guided_plans p
+             JOIN students s ON s.id = p.student_id WHERE p.student_id = ? FOR UPDATE`,
+            [studentId]
+        );
+        const plan = rows[0];
+        if (plan && !plan.week_start) {
+            await connection.query('UPDATE self_guided_plans SET week_start = ? WHERE student_id = ?', [weekStart, studentId]);
+        } else if (plan && plan.package === 'essentiel' && normalizeDbDate(plan.week_start) < weekStart) {
+            if (hasPlanContent(plan)) {
+                await connection.query(
+                    `INSERT IGNORE INTO plan_week_archives
+                     (student_id, week_start, objective, start_date, obstacles, student_note, actions, habits)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [studentId, normalizeDbDate(plan.week_start), plan.objective || '', plan.start_date || '',
+                        plan.obstacles || '', plan.student_note || '', JSON.stringify(parseJsonField(plan.actions, [])),
+                        JSON.stringify(parseJsonField(plan.habits, []))]
+                );
+            }
+            await connection.query(
+                `UPDATE self_guided_plans SET objective='', start_date='', obstacles='', student_note='',
+                 actions='[]', habits='[]', week_start=? WHERE student_id=?`,
+                [weekStart, studentId]
+            );
+        }
+        await connection.commit();
+    } catch (err) {
+        await connection.rollback();
+        throw err;
+    } finally {
+        connection.release();
     }
 }
 
@@ -1156,10 +1226,20 @@ app.get('/api/plan', requireStudentOrAdmin, async (req, res) => {
     const studentId = resolveStudentId(req, res);
     if (studentId === null) return;
     try {
+        await rolloverWeeklyPlan(studentId);
         const [rows] = await db.query('SELECT * FROM self_guided_plans WHERE student_id = ?', [studentId]);
         const plan = rows[0];
         if (!plan) return res.json(null);
-        res.json({ ...plan, actions: parseJsonField(plan.actions, []), habits: parseJsonField(plan.habits, []) });
+        const [archives] = await db.query(
+            'SELECT * FROM plan_week_archives WHERE student_id = ? AND week_start >= ? ORDER BY week_start DESC',
+            [studentId, currentMonthStart()]
+        );
+        res.json({
+            ...plan,
+            actions: parseJsonField(plan.actions, []),
+            habits: parseJsonField(plan.habits, []),
+            archives: archives.map((archive) => ({ ...archive, actions: parseJsonField(archive.actions, []), habits: parseJsonField(archive.habits, []) })),
+        });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error' });
@@ -1170,11 +1250,11 @@ app.post('/api/plan', requireStudent, validateBody(S.plan), async (req, res) => 
     const { objective, startDate, obstacles, actions, habits } = req.body;
     try {
         await db.query(
-            `INSERT INTO self_guided_plans (student_id, objective, start_date, obstacles, actions, habits)
-             VALUES (?, ?, ?, ?, ?, ?)
+            `INSERT INTO self_guided_plans (student_id, objective, start_date, obstacles, actions, habits, week_start)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE objective=VALUES(objective), start_date=VALUES(start_date),
-               obstacles=VALUES(obstacles), actions=VALUES(actions), habits=VALUES(habits)`,
-            [req.user.id, objective || '', startDate || '', obstacles || '', JSON.stringify(actions || []), JSON.stringify(habits || [])]
+               obstacles=VALUES(obstacles), actions=VALUES(actions), habits=VALUES(habits), week_start=VALUES(week_start)`,
+            [req.user.id, objective || '', startDate || '', obstacles || '', JSON.stringify(actions || []), JSON.stringify(habits || []), currentWeekStart()]
         );
         res.json({ message: 'Plan saved' });
     } catch (err) {
@@ -1390,7 +1470,7 @@ app.get('/api/timetable', requireStudentOrAdmin, async (req, res) => {
     const studentId = resolveStudentId(req, res);
     if (studentId === null) return;
     try {
-        const [rows] = await db.query('SELECT * FROM timetable_tasks WHERE student_id = ? ORDER BY created_at ASC', [studentId]);
+        const [rows] = await db.query('SELECT * FROM timetable_tasks WHERE student_id = ? AND (week_start = ? OR week_start IS NULL) ORDER BY created_at ASC', [studentId, currentWeekStart()]);
         res.json(rows);
     } catch (err) {
         console.error(err);
@@ -1405,15 +1485,15 @@ app.post('/api/timetable', requireStudent, validateBody(S.timetable), async (req
             const [result] = await db.query(
                 `UPDATE timetable_tasks SET subject=?, topic=?, technique=?, day=?, start_time=?, end_time=?,
                  completed=?, completed_at=CASE WHEN ? THEN COALESCE(completed_at, NOW()) ELSE NULL END
-                 WHERE id=? AND student_id=?`,
-                [subject, topic || null, technique || null, day, startTime, endTime, !!completed, !!completed, id, req.user.id]
+                 WHERE id=? AND student_id=? AND (week_start=? OR week_start IS NULL)`,
+                [subject, topic || null, technique || null, day, startTime, endTime, !!completed, !!completed, id, req.user.id, currentWeekStart()]
             );
             if (!result.affectedRows) return res.status(404).json({ message: 'Timetable task not found' });
             return res.json({ id: Number(id), message: 'Timetable task updated' });
         }
         const [result] = await db.query(
-            'INSERT INTO timetable_tasks (student_id, subject, topic, technique, day, start_time, end_time, completed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [req.user.id, subject, topic || null, technique || null, day, startTime, endTime, false]
+            'INSERT INTO timetable_tasks (student_id, subject, topic, technique, day, start_time, end_time, completed, week_start) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [req.user.id, subject, topic || null, technique || null, day, startTime, endTime, false, currentWeekStart()]
         );
         res.status(201).json({ id: result.insertId, message: 'Timetable task created' });
     } catch (err) {
@@ -1424,7 +1504,7 @@ app.post('/api/timetable', requireStudent, validateBody(S.timetable), async (req
 
 app.delete('/api/timetable/:id', requireStudent, async (req, res) => {
     try {
-        const [result] = await db.query('DELETE FROM timetable_tasks WHERE id = ? AND student_id = ?', [req.params.id, req.user.id]);
+        const [result] = await db.query('DELETE FROM timetable_tasks WHERE id = ? AND student_id = ? AND (week_start = ? OR week_start IS NULL)', [req.params.id, req.user.id, currentWeekStart()]);
         if (!result.affectedRows) return res.status(404).json({ message: 'Timetable task not found' });
         res.json({ message: 'Timetable task deleted' });
     } catch (err) {
@@ -1632,10 +1712,25 @@ app.post('/api/feedback', requireAdmin, validateBody(S.feedback), async (req, re
         const [users] = await db.query('SELECT username FROM users WHERE id = ?', [req.user.id]);
         const authorName = users[0]?.username || 'Admin';
 
-        const [result] = await db.query(
-            'INSERT INTO feedback (student_id, appointment_id, checkin_id, message, author_name) VALUES (?, ?, ?, ?, ?)',
-            [studentId, appointmentId || null, checkinId || null, message, authorName]
-        );
+        const connection = await db.getConnection();
+        let result;
+        try {
+            await connection.beginTransaction();
+            [result] = await connection.query(
+                'INSERT INTO feedback (student_id, appointment_id, checkin_id, message, author_name) VALUES (?, ?, ?, ?, ?)',
+                [studentId, appointmentId || null, checkinId || null, message, authorName]
+            );
+            await connection.query(
+                'INSERT INTO notifications (student_id, title, message) VALUES (?, ?, ?)',
+                [studentId, 'Nouveau feedback de votre coach', message.slice(0, 500)]
+            );
+            await connection.commit();
+        } catch (transactionError) {
+            await connection.rollback();
+            throw transactionError;
+        } finally {
+            connection.release();
+        }
         await logActivity(req.user.id, 'feedback_sent', 'feedback', studentName, { checkinId: checkinId || null, message: message.slice(0, 120) });
         res.status(201).json({ id: result.insertId, message: 'Feedback sent' });
     } catch (err) {
@@ -1682,9 +1777,9 @@ app.post('/api/admin/plans/:studentId', requireAdmin, validateBody(S.adminPlan),
         if (!students.length) return res.status(404).json({ message: 'Student not found' });
         if (!getEntitlements(students[0].package).personalPlanDays) return res.status(403).json({ message: 'A Boost or Premium package is required' });
         await db.query(
-            `INSERT INTO self_guided_plans (student_id, objective, start_date, obstacles, actions, habits)
-             VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE objective=VALUES(objective), start_date=VALUES(start_date), obstacles=VALUES(obstacles), actions=VALUES(actions), habits=VALUES(habits)`,
-            [studentId, String(objective).trim(), startDate || null, obstacles || null, JSON.stringify(actions), JSON.stringify(habits || [])]
+            `INSERT INTO self_guided_plans (student_id, objective, start_date, obstacles, actions, habits, week_start)
+             VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE objective=VALUES(objective), start_date=VALUES(start_date), obstacles=VALUES(obstacles), actions=VALUES(actions), habits=VALUES(habits), week_start=VALUES(week_start)`,
+            [studentId, String(objective).trim(), startDate || null, obstacles || null, JSON.stringify(actions), JSON.stringify(habits || []), currentWeekStart()]
         );
         await logActivity(req.user.id, 'plan_saved', 'plan', students[0].name, { studentId });
         res.json({ message: 'Plan saved' });

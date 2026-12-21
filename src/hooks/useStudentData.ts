@@ -283,7 +283,9 @@ export interface PlanAction {
   done: boolean;
 }
 
-export interface SelfGuidedPlan {
+export interface PlanWeekArchive {
+  id: string;
+  weekStart: string;
   objective: string;
   startDate: string;
   actions: PlanAction[];
@@ -292,7 +294,18 @@ export interface SelfGuidedPlan {
   studentNote: string;
 }
 
-const EMPTY_PLAN: SelfGuidedPlan = { objective: '', startDate: '', actions: [], habits: [], obstacles: '', studentNote: '' };
+export interface SelfGuidedPlan {
+  objective: string;
+  startDate: string;
+  actions: PlanAction[];
+  habits: string[];
+  obstacles: string;
+  studentNote: string;
+  weekStart: string;
+  archives: PlanWeekArchive[];
+}
+
+const EMPTY_PLAN: SelfGuidedPlan = { objective: '', startDate: '', actions: [], habits: [], obstacles: '', studentNote: '', weekStart: '', archives: [] };
 
 export const useSelfGuidedPlan = (username: string) => {
   const state = useApiRecord<SelfGuidedPlan>(
@@ -305,6 +318,17 @@ export const useSelfGuidedPlan = (username: string) => {
       studentNote: r.student_note || '',
       actions: r.actions || [],
       habits: r.habits || [],
+      weekStart: r.week_start || '',
+      archives: (r.archives || []).map((archive: any) => ({
+        id: String(archive.id),
+        weekStart: String(archive.week_start || '').slice(0, 10),
+        objective: archive.objective || '',
+        startDate: archive.start_date || '',
+        obstacles: archive.obstacles || '',
+        studentNote: archive.student_note || '',
+        actions: archive.actions || [],
+        habits: archive.habits || [],
+      })),
     }),
     EMPTY_PLAN,
     (body) => dataManager.savePlan(body),

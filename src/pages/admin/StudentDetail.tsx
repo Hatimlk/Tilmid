@@ -61,7 +61,16 @@ function useStudentModules(studentId: string | undefined) {
         dataManager.getCourseModules(studentId),
       ]);
       setData({
-        plan: plan ? { objective: plan.objective || '', startDate: plan.start_date || '', obstacles: plan.obstacles || '', studentNote: plan.student_note || '', actions: plan.actions || [], habits: plan.habits || [] } : null,
+        plan: plan ? {
+          objective: plan.objective || '', startDate: plan.start_date || '', obstacles: plan.obstacles || '',
+          studentNote: plan.student_note || '', actions: plan.actions || [], habits: plan.habits || [],
+          weekStart: String(plan.week_start || '').slice(0, 10),
+          archives: (plan.archives || []).map((archive: any) => ({
+            id: String(archive.id), weekStart: String(archive.week_start || '').slice(0, 10),
+            objective: archive.objective || '', startDate: archive.start_date || '', obstacles: archive.obstacles || '',
+            studentNote: archive.student_note || '', actions: archive.actions || [], habits: archive.habits || [],
+          })),
+        } : null,
         goals: goals.map((r: any) => ({ id: String(r.id), title: r.title, category: r.category, targetDate: r.target_date || '', progress: r.progress, status: r.status, nextAction: r.next_action || '' })),
         revisions: revisions.map((r: any) => ({ id: String(r.id), subject: r.subject, chapter: r.chapter || '', durationMin: r.duration_min, technique: r.technique || '', understanding: r.understanding, date: r.session_date, startedAt: r.started_at || null, completed: !!Number(r.completed), completedAt: r.completed_at || null })),
         habits: habits.map((r: any) => ({ id: String(r.id), name: r.name, days: r.days, weekStart: r.week_start || '' })),
@@ -333,7 +342,7 @@ const StudentActivity: React.FC<{ name: string }> = ({ name }) => {
 /* -------------------------------------------------------------------------- */
 
 const AdminPlanTab: React.FC<{ plan: SelfGuidedPlan | null }> = ({ plan }) => {
-  if (!plan || (!plan.objective && plan.actions.length === 0)) {
+  if (!plan || (!plan.objective && plan.actions.length === 0 && plan.archives.length === 0)) {
     return <AdminCard><AdminEmptyState icon={Target} title="Aucun plan configuré" description="Le plan personnel de l'étudiant apparaîtra ici dès qu'il l'aura configuré depuis son espace." /></AdminCard>;
   }
   const done = plan.actions.filter((a) => a.done).length;
@@ -387,6 +396,26 @@ const AdminPlanTab: React.FC<{ plan: SelfGuidedPlan | null }> = ({ plan }) => {
         <AdminCard className="p-6 border-amber-100 bg-amber-50/40">
           <p className="font-black text-slate-900 text-[15px] mb-2 flex items-center gap-2"><MessageSquare size={16} className="text-amber-600" /> Retour de l'étudiant</p>
           <p className="text-slate-600 text-[13.5px] font-medium leading-relaxed whitespace-pre-line">{plan.studentNote}</p>
+        </AdminCard>
+      )}
+      {plan.archives.length > 0 && (
+        <AdminCard className="p-6">
+          <p className="font-black text-slate-900 text-[15px] mb-1 flex items-center gap-2"><Archive size={16} className="text-slate-400" /> Semaines archivées ce mois-ci</p>
+          <p className="text-[12px] font-medium text-slate-400 mb-4">Historique conservé pour préparer le feedback de suivi.</p>
+          <div className="space-y-3">
+            {plan.archives.map((archive) => {
+              const completed = archive.actions.filter((action) => action.done).length;
+              const weekLabel = new Date(`${archive.weekStart}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+              return <div key={archive.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Semaine du {weekLabel}</p><p className="text-[13.5px] font-black text-slate-800 mt-1">{archive.objective || 'Sans objectif principal'}</p></div>
+                  <span className="text-[11.5px] font-black text-emerald-700">{completed}/{archive.actions.length} actions terminées</span>
+                </div>
+                {archive.obstacles && <p className="text-[12px] font-medium text-slate-500 mt-2"><span className="font-black">Obstacles :</span> {archive.obstacles}</p>}
+                {archive.studentNote && <p className="text-[12px] font-medium text-amber-700 mt-2"><span className="font-black">Retour étudiant :</span> {archive.studentNote}</p>}
+              </div>;
+            })}
+          </div>
         </AdminCard>
       )}
     </div>

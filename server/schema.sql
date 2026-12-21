@@ -157,7 +157,9 @@ CREATE TABLE IF NOT EXISTS timetable_tasks (
     end_time VARCHAR(10),
     completed BOOLEAN DEFAULT FALSE,
     completed_at DATETIME DEFAULT NULL,
+      week_start DATE DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_timetable_student_week (student_id, week_start),
     FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 );
 
@@ -197,9 +199,29 @@ CREATE TABLE IF NOT EXISTS self_guided_plans (
     student_note TEXT,
     actions JSON DEFAULT NULL,
     habits JSON DEFAULT NULL,
+      week_start DATE DEFAULT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 );
+
+  -- Immutable weekly snapshots. The current row above is cleared when an
+  -- Essentiel student opens Mon Plan in a new week; snapshots remain available
+  -- to the student for the current month and to the coach for follow-up.
+  CREATE TABLE IF NOT EXISTS plan_week_archives (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      student_id INT NOT NULL,
+      week_start DATE NOT NULL,
+      objective VARCHAR(500) DEFAULT '',
+      start_date VARCHAR(50) DEFAULT '',
+      obstacles TEXT,
+      student_note TEXT,
+      actions JSON DEFAULT NULL,
+      habits JSON DEFAULT NULL,
+      archived_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_plan_archive_student_week (student_id, week_start),
+      INDEX idx_plan_archive_student_month (student_id, week_start),
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+  );
 
 -- Goals Table (Objectifs, in Mes outils)
 CREATE TABLE IF NOT EXISTS goals (

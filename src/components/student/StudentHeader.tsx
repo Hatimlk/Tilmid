@@ -18,7 +18,7 @@ const timeAgo = (iso: string) => {
   return `il y a ${Math.floor(hours / 24)} j`;
 };
 
-const NotificationBell: React.FC = () => {
+const NotificationBell: React.FC<{ onNavigate: (tab: StudentTab) => void }> = ({ onNavigate }) => {
   const [notifications, setNotifications] = useState<StudentNotification[]>([]);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -44,9 +44,14 @@ const NotificationBell: React.FC = () => {
   const unreadCount = notifications.filter((n) => !n.read_at).length;
 
   const markRead = async (n: StudentNotification) => {
-    if (n.read_at) return;
-    await dataManager.markNotificationRead(n.id);
-    setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x)));
+    if (!n.read_at) {
+      await dataManager.markNotificationRead(n.id);
+      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x)));
+    }
+    if (n.title === 'Nouveau feedback de votre coach') {
+      setOpen(false);
+      onNavigate('feedback');
+    }
   };
 
   return (
@@ -117,7 +122,7 @@ export const StudentHeader: React.FC<{
       </div>
 
       <div className="flex items-center gap-2">
-      <NotificationBell />
+      <NotificationBell onNavigate={onNavigate} />
       <div className="relative" ref={menuRef}>
         <button onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} className="flex items-center gap-3 pe-1">
           <div className="hidden sm:block text-end">

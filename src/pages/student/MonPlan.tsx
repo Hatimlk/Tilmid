@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, X, Target, Check, ArrowRight, CalendarDays, MessageSquare } from 'lucide-react';
+import { Plus, X, Target, Check, ArrowRight, CalendarDays, MessageSquare, Archive } from 'lucide-react';
 import { Student } from '../../types';
 import { Entitlements } from '../../utils/entitlements';
 import { PageHeader, Card, ProgressBar, EmptyState } from '../../components/student/primitives';
@@ -198,6 +198,37 @@ export const MonPlan: React.FC<{ student: Student; entitlements: Entitlements; o
           className="w-full p-4 rounded-xl border border-slate-200 text-[13.5px] font-medium outline-none focus:border-primary resize-none"
         />
       </Card>
+
+      {record.archives.length > 0 && (
+        <section className="mt-7">
+          <div className="flex items-center gap-2 mb-3">
+            <Archive size={17} className="text-slate-400" />
+            <div>
+              <h3 className="font-black text-slate-900 text-[15px]">Semaines archivées ce mois-ci</h3>
+              <p className="text-[12px] font-medium text-slate-400">Vos semaines précédentes restent visibles jusqu’à la fin du mois pour le suivi du coach.</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            {record.archives.map((archive) => {
+              const completed = archive.actions.filter((action) => action.done).length;
+              const label = new Date(`${archive.weekStart}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+              return (
+                <Card key={archive.id} className="p-5 bg-slate-50/60">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                    <div>
+                      <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Semaine du {label}</p>
+                      <p className="font-black text-slate-800 text-[14px] mt-1">{archive.objective || 'Sans objectif principal'}</p>
+                    </div>
+                    <span className="text-[11.5px] font-black text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full">{completed}/{archive.actions.length} actions terminées</span>
+                  </div>
+                  {archive.actions.length > 0 && <div className="flex flex-wrap gap-2">{archive.actions.map((action) => <span key={action.id} className={`text-[11.5px] font-bold px-2.5 py-1 rounded-lg ${action.done ? 'bg-emerald-50 text-emerald-700 line-through' : 'bg-white text-slate-600 border border-slate-100'}`}>{action.text}</span>)}</div>}
+                  {archive.obstacles && <p className="text-[12px] font-medium text-slate-500 mt-3"><span className="font-black text-slate-600">Obstacles :</span> {archive.obstacles}</p>}
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

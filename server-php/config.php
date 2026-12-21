@@ -27,6 +27,7 @@ function load_env(string $path): void {
 }
 
 load_env(__DIR__ . '/.env');
+date_default_timezone_set(getenv('APP_TIMEZONE') ?: 'Africa/Casablanca');
 
 function env(string $key, ?string $default = null): ?string {
     $value = getenv($key);

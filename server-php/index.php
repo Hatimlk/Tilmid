@@ -129,6 +129,44 @@ function requireStudent(string $secret_key): array {
     return $user;
 }
 
+function currentWeekStart(): string {
+    $today = new DateTimeImmutable('today');
+    return $today->modify('-' . ((int)$today->format('N') - 1) . ' days')->format('Y-m-d');
+}
+
+function currentMonthStart(): string {
+    return (new DateTimeImmutable('first day of this month'))->format('Y-m-d');
+}
+
+function rolloverWeeklyPlan(PDO $pdo, int $studentId): void {
+    $weekStart = currentWeekStart();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("SELECT p.*, s.package FROM self_guided_plans p JOIN students s ON s.id=p.student_id WHERE p.student_id=? FOR UPDATE");
+        $stmt->execute([$studentId]);
+        $plan = $stmt->fetch();
+        if ($plan && empty($plan['week_start'])) {
+            $stmt = $pdo->prepare("UPDATE self_guided_plans SET week_start=? WHERE student_id=?");
+            $stmt->execute([$weekStart, $studentId]);
+        } elseif ($plan && ($plan['package'] ?? '') === 'essentiel' && substr((string)$plan['week_start'], 0, 10) < $weekStart) {
+            $actions = json_decode($plan['actions'] ?? '[]', true) ?: [];
+            $habits = json_decode($plan['habits'] ?? '[]', true) ?: [];
+            $hasContent = trim((string)($plan['objective'] ?? '')) !== '' || trim((string)($plan['obstacles'] ?? '')) !== '' ||
+                trim((string)($plan['student_note'] ?? '')) !== '' || count($actions) > 0 || count($habits) > 0;
+            if ($hasContent) {
+                $stmt = $pdo->prepare("INSERT IGNORE INTO plan_week_archives (student_id, week_start, objective, start_date, obstacles, student_note, actions, habits) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->execute([$studentId, substr((string)$plan['week_start'], 0, 10), $plan['objective'] ?? '', $plan['start_date'] ?? '', $plan['obstacles'] ?? '', $plan['student_note'] ?? '', json_encode($actions), json_encode($habits)]);
+            }
+            $stmt = $pdo->prepare("UPDATE self_guided_plans SET objective='', start_date='', obstacles='', student_note='', actions='[]', habits='[]', week_start=? WHERE student_id=?");
+            $stmt->execute([$weekStart, $studentId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 // Resolves which student's data a GET should return: the caller's own id for
 // a student, or the ?studentId= query param for an admin. Exits with a 400
 // itself when an admin omits studentId.
@@ -1297,12 +1335,22 @@ if (strpos($request_uri, '/api/orientation-requests') !== false) {
 if ($request_uri === '/api/plan' && $method == 'GET') {
     $user = requireStudentOrAdmin($secret_key);
     $studentId = resolveStudentId($user);
+    rolloverWeeklyPlan($pdo, (int)$studentId);
     $stmt = $pdo->prepare("SELECT * FROM self_guided_plans WHERE student_id = ?");
     $stmt->execute([$studentId]);
     $row = $stmt->fetch();
     if ($row) {
         $row['actions'] = json_decode($row['actions'] ?? '[]', true);
         $row['habits'] = json_decode($row['habits'] ?? '[]', true);
+        $stmt = $pdo->prepare("SELECT * FROM plan_week_archives WHERE student_id=? AND week_start>=? ORDER BY week_start DESC");
+        $stmt->execute([$studentId, currentMonthStart()]);
+        $archives = $stmt->fetchAll();
+        foreach ($archives as &$archive) {
+            $archive['actions'] = json_decode($archive['actions'] ?? '[]', true) ?: [];
+            $archive['habits'] = json_decode($archive['habits'] ?? '[]', true) ?: [];
+        }
+        unset($archive);
+        $row['archives'] = $archives;
     }
     echo json_encode($row ?: null);
     exit;
@@ -1318,11 +1366,11 @@ if ($request_uri === '/api/plan' && $method == 'POST') {
     $habits = json_encode($input['habits'] ?? []);
 
     try {
-        $stmt = $pdo->prepare("INSERT INTO self_guided_plans (student_id, objective, start_date, obstacles, actions, habits)
-             VALUES (?, ?, ?, ?, ?, ?)
+        $stmt = $pdo->prepare("INSERT INTO self_guided_plans (student_id, objective, start_date, obstacles, actions, habits, week_start)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE objective=VALUES(objective), start_date=VALUES(start_date),
-               obstacles=VALUES(obstacles), actions=VALUES(actions), habits=VALUES(habits)");
-        $stmt->execute([$user['id'], $objective, $startDate, $obstacles, $actions, $habits]);
+               obstacles=VALUES(obstacles), actions=VALUES(actions), habits=VALUES(habits), week_start=VALUES(week_start)");
+        $stmt->execute([$user['id'], $objective, $startDate, $obstacles, $actions, $habits, currentWeekStart()]);
         echo json_encode(['message' => 'Plan saved']);
     } catch (PDOException $e) {
         http_response_code(500);
@@ -1587,8 +1635,8 @@ if ($request_uri === '/api/checkins' && $method == 'POST') {
 if ($request_uri === '/api/timetable' && $method == 'GET') {
     $user = requireStudentOrAdmin($secret_key);
     $studentId = resolveStudentId($user);
-    $stmt = $pdo->prepare("SELECT * FROM timetable_tasks WHERE student_id = ? ORDER BY created_at ASC");
-    $stmt->execute([$studentId]);
+    $stmt = $pdo->prepare("SELECT * FROM timetable_tasks WHERE student_id = ? AND (week_start = ? OR week_start IS NULL) ORDER BY created_at ASC");
+    $stmt->execute([$studentId, currentWeekStart()]);
     echo json_encode($stmt->fetchAll());
     exit;
 }
@@ -1607,14 +1655,14 @@ if ($request_uri === '/api/timetable' && $method == 'POST') {
 
     try {
         if ($id) {
-            $stmt = $pdo->prepare("UPDATE timetable_tasks SET subject=?, topic=?, technique=?, day=?, start_time=?, end_time=?, completed=?, completed_at=CASE WHEN ? THEN COALESCE(completed_at, NOW()) ELSE NULL END WHERE id=? AND student_id=?");
-            $stmt->execute([$subject, $topic, $technique, $day, $startTime, $endTime, $completed, $completed, $id, $user['id']]);
+            $stmt = $pdo->prepare("UPDATE timetable_tasks SET subject=?, topic=?, technique=?, day=?, start_time=?, end_time=?, completed=?, completed_at=CASE WHEN ? THEN COALESCE(completed_at, NOW()) ELSE NULL END WHERE id=? AND student_id=? AND (week_start=? OR week_start IS NULL)");
+            $stmt->execute([$subject, $topic, $technique, $day, $startTime, $endTime, $completed, $completed, $id, $user['id'], currentWeekStart()]);
             if ($stmt->rowCount() === 0) { http_response_code(404); echo json_encode(['message' => 'Timetable task not found']); exit; }
             echo json_encode(['id' => (int)$id, 'message' => 'Timetable task updated']);
             exit;
         }
-        $stmt = $pdo->prepare("INSERT INTO timetable_tasks (student_id, subject, topic, technique, day, start_time, end_time, completed) VALUES (?, ?, ?, ?, ?, ?, ?, 0)");
-        $stmt->execute([$user['id'], $subject, $topic, $technique, $day, $startTime, $endTime]);
+        $stmt = $pdo->prepare("INSERT INTO timetable_tasks (student_id, subject, topic, technique, day, start_time, end_time, completed, week_start) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)");
+        $stmt->execute([$user['id'], $subject, $topic, $technique, $day, $startTime, $endTime, currentWeekStart()]);
         http_response_code(201);
         echo json_encode(['id' => $pdo->lastInsertId(), 'message' => 'Timetable task created']);
     } catch (PDOException $e) {
@@ -1627,8 +1675,8 @@ if ($request_uri === '/api/timetable' && $method == 'POST') {
 
 if (preg_match('#^/api/timetable/(\d+)$#', $request_uri, $matches) && $method == 'DELETE') {
     $user = requireStudent($secret_key);
-    $stmt = $pdo->prepare("DELETE FROM timetable_tasks WHERE id = ? AND student_id = ?");
-    $stmt->execute([$matches[1], $user['id']]);
+    $stmt = $pdo->prepare("DELETE FROM timetable_tasks WHERE id = ? AND student_id = ? AND (week_start = ? OR week_start IS NULL)");
+    $stmt->execute([$matches[1], $user['id'], currentWeekStart()]);
     if ($stmt->rowCount() === 0) {
         http_response_code(404);
         echo json_encode(['message' => 'Timetable task not found']);
@@ -1955,8 +2003,8 @@ if (preg_match('#^/api/admin/plans/(\d+)$#', $request_uri, $matches) && $method 
     $stmt->execute([$studentId]);
     $student = $stmt->fetch();
     if (!$student) { http_response_code(403); echo json_encode(['message' => 'A Boost or Premium package is required']); exit; }
-    $stmt = $pdo->prepare("INSERT INTO self_guided_plans (student_id, objective, start_date, obstacles, actions, habits) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE objective=VALUES(objective), start_date=VALUES(start_date), obstacles=VALUES(obstacles), actions=VALUES(actions), habits=VALUES(habits)");
-    $stmt->execute([$studentId, $objective, $input['startDate'] ?: null, $input['obstacles'] ?: null, json_encode($actions), json_encode($input['habits'] ?? [])]);
+    $stmt = $pdo->prepare("INSERT INTO self_guided_plans (student_id, objective, start_date, obstacles, actions, habits, week_start) VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE objective=VALUES(objective), start_date=VALUES(start_date), obstacles=VALUES(obstacles), actions=VALUES(actions), habits=VALUES(habits), week_start=VALUES(week_start)");
+    $stmt->execute([$studentId, $objective, $input['startDate'] ?: null, $input['obstacles'] ?: null, json_encode($actions), json_encode($input['habits'] ?? []), currentWeekStart()]);
     logActivity($pdo, $admin, 'plan_saved', 'plan', $student['name'], ['studentId' => $studentId]);
     echo json_encode(['message' => 'Plan saved']); exit;
 }
@@ -2100,13 +2148,18 @@ if ($request_uri === '/api/feedback' && $method == 'POST') {
     $authorName = $stmt->fetch()['username'] ?? 'Admin';
 
     try {
+        $pdo->beginTransaction();
         $stmt = $pdo->prepare("INSERT INTO feedback (student_id, appointment_id, checkin_id, message, author_name) VALUES (?, ?, ?, ?, ?)");
         $stmt->execute([$studentId, $appointmentId ?: null, $checkinId ?: null, $message, $authorName]);
         $newId = $pdo->lastInsertId();
+        $stmt = $pdo->prepare("INSERT INTO notifications (student_id, title, message) VALUES (?, ?, ?)");
+        $stmt->execute([$studentId, 'Nouveau feedback de votre coach', mb_substr($message, 0, 500)]);
+        $pdo->commit();
         logActivity($pdo, $admin, 'feedback_sent', 'feedback', $studentName, ['checkinId' => $checkinId ?: null, 'message' => mb_substr($message, 0, 120)]);
         http_response_code(201);
         echo json_encode(['id' => $newId, 'message' => 'Feedback sent']);
     } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
         http_response_code(500);
         echo json_encode(['message' => 'Database error']);
         error_log('Save feedback failed: ' . $e->getMessage());

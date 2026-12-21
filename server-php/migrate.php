@@ -150,6 +150,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS self_guided_plans (
     student_note TEXT,
     actions JSON DEFAULT NULL,
     habits JSON DEFAULT NULL,
+    week_start DATE DEFAULT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 )");
@@ -160,6 +161,22 @@ if (!in_array('student_note', $planCols, true)) {
     $pdo->exec("ALTER TABLE self_guided_plans ADD COLUMN student_note TEXT DEFAULT NULL AFTER obstacles");
     $log[] = 'added self_guided_plans.student_note column';
 }
+if (!in_array('week_start', $planCols, true)) {
+    $pdo->exec("ALTER TABLE self_guided_plans ADD COLUMN week_start DATE DEFAULT NULL AFTER habits");
+}
+$pdo->exec("UPDATE self_guided_plans SET week_start = DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY) WHERE week_start IS NULL");
+$pdo->exec("CREATE TABLE IF NOT EXISTS plan_week_archives (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    week_start DATE NOT NULL,
+    objective VARCHAR(500) DEFAULT '', start_date VARCHAR(50) DEFAULT '',
+    obstacles TEXT, student_note TEXT, actions JSON DEFAULT NULL, habits JSON DEFAULT NULL,
+    archived_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_plan_archive_student_week (student_id, week_start),
+    INDEX idx_plan_archive_student_month (student_id, week_start),
+    FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+)");
+$log[] = 'weekly plan rollover and archive table ensured';
 
 $pdo->exec("CREATE TABLE IF NOT EXISTS goals (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -186,6 +203,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS revision_sessions (
     started_at DATETIME DEFAULT NULL,
     completed BOOLEAN DEFAULT FALSE,
     completed_at DATETIME DEFAULT NULL,
+    week_start DATE DEFAULT NULL,
     session_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 )");
@@ -248,6 +266,12 @@ if (!in_array('topic', $timetableCols, true)) $pdo->exec("ALTER TABLE timetable_
 if (!in_array('technique', $timetableCols, true)) $pdo->exec("ALTER TABLE timetable_tasks ADD COLUMN technique VARCHAR(100) DEFAULT NULL AFTER topic");
 if (!in_array('completed', $timetableCols, true)) $pdo->exec("ALTER TABLE timetable_tasks ADD COLUMN completed BOOLEAN DEFAULT FALSE AFTER end_time");
 if (!in_array('completed_at', $timetableCols, true)) $pdo->exec("ALTER TABLE timetable_tasks ADD COLUMN completed_at DATETIME DEFAULT NULL AFTER completed");
+if (!in_array('week_start', $timetableCols, true)) $pdo->exec("ALTER TABLE timetable_tasks ADD COLUMN week_start DATE DEFAULT NULL AFTER completed_at");
+$pdo->exec("UPDATE timetable_tasks SET week_start = DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY) WHERE week_start IS NULL");
+$timetableIndexes = $pdo->query("SHOW INDEX FROM timetable_tasks")->fetchAll(PDO::FETCH_ASSOC);
+$hasTimetableWeekIndex = false;
+foreach ($timetableIndexes as $index) if (($index['Key_name'] ?? '') === 'idx_timetable_student_week') $hasTimetableWeekIndex = true;
+if (!$hasTimetableWeekIndex) $pdo->exec("CREATE INDEX idx_timetable_student_week ON timetable_tasks (student_id, week_start)");
 $log[] = 'timetable completion columns ensured';
 
 // 11. course_modules table — the 5 fixed "Mes contenus" modules, seeded once
