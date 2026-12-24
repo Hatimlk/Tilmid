@@ -6,13 +6,12 @@ export const LanguageSwitcher: React.FC = () => {
   const { i18n, t } = useTranslation();
 
   const toggleLanguage = () => {
-    // Determine the current language, default to 'ar' if undefined or starting with 'ar'
-    const currentLang = i18n.language?.startsWith('fr') ? 'fr' : 'ar';
+    const currentLang = i18n.language?.startsWith('ar') ? 'ar' : 'fr';
     const newLang = currentLang === 'ar' ? 'fr' : 'ar';
     i18n.changeLanguage(newLang);
   };
 
-  const isAr = !i18n.language?.startsWith('fr');
+  const isAr = Boolean(i18n.language?.startsWith('ar'));
 
   return (
     <button

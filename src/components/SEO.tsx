@@ -1,5 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 interface SEOProps {
     title: string | null | undefined;
@@ -15,7 +16,7 @@ interface SEOProps {
 }
 
 const SITE_URL = 'https://tilmide.ma';
-const SITE_TITLE = 'تلميذ - Tilmid';
+// default brand title uses Tilmid in French and تلميذ - Tilmid in Arabic
 // Strips a brand suffix a page may already include ("Contact - Tilmid", "... | تلميذ - Tilmid")
 // so the brand is appended exactly once.
 const BRAND_SUFFIX = /\s*[|–—-]\s*(تلميذ(\s*-\s*Tilmid)?|Tilmid)\s*$/i;
@@ -31,8 +32,10 @@ const SEO = ({
     jsonLd = []
 }: SEOProps) => {
     const { pathname } = useLocation();
-    const siteTitle = SITE_TITLE;
-    const safeTitle = typeof title === 'string' && title.trim() ? title : SITE_TITLE;
+    const { i18n } = useTranslation();
+    const isAr = Boolean(i18n.language?.startsWith('ar'));
+    const siteTitle = isAr ? 'تلميذ - Tilmid' : 'Tilmid';
+    const safeTitle = typeof title === 'string' && title.trim() ? title : siteTitle;
     const safeDescription = typeof description === 'string' ? description : '';
     const safeImage = typeof image === 'string' && image ? image : '/og-image.jpg';
     const cleanTitle = safeTitle.replace(BRAND_SUFFIX, '').trim();
